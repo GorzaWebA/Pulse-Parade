@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pulse Parade — scheduler test</title>
+<style>body{font:14px monospace;background:#111;color:#9effd8;padding:16px}button{font-size:18px}</style></head>
+<body>
+<button id="go">Run scheduler test</button>
+<pre id="out"></pre>
+<script type="module">
+// Verifies that the Conductor + lookahead Scheduler place sounds at the intended audio
+// times. Clicks (single-sample impulses) are scheduled on the beats of a tempo map that
+// includes a ramp; a ScriptProcessor tap on the output finds where each impulse actually
+// landed in the rendered stream (playbackTime + sample index). We log scheduled vs actual.
+import { AudioEngine } from '../src/audio.js';
+import { Conductor, Scheduler, buildTempoMap } from '../src/conductor.js';
+
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += s + '\n'; console.log(s); };
+
+document.getElementById('go').addEventListener('click', () => {
+  const audio = new AudioEngine();
+  audio.unlock();
+  const ctx = audio.ctx;
+  const cond = new Conductor();
+  // 8 beats at 120, then a ramp 120 -> 180 over 16 beats, then 180
+  cond.setTempoMap(buildTempoMap([{ beat: 0, bpm: 120 }, { beat: 8, bpm: 120 }, { beat: 24, bpm: 180, ramp: true }]));
+  const N = 32;
+  const scheduled = [];
+  const detected = [];
+  // impulse buffer: one sample at full scale
+  const imp = ctx.createBuffer(1, 2, ctx.sampleRate);
+  imp.getChannelData(0)[0] = 1;
+  // capture node: an AudioWorklet reports the exact frame of each impulse
+  let tap = null;
+  const setup = ctx.audioWorklet.addModule('onset-worklet.js').then(() => {
+    const node = new AudioWorkletNode(ctx, 'onset-detector');
+    node.port.onmessage = (e) => detected.push(e.data / ctx.sampleRate);
+    tap = ctx.createGain();
+    tap.connect(node); node.connect(ctx.destination);
+  });
+  const start = () => {
+    cond.start(ctx.currentTime + 0.3);
+    let next = 0;
+    const sched = new Scheduler(audio);
+    sched.start((until) => {
+      while (next < N && cond.beatToTime(next) < until) {
+        const t = cond.beatToTime(next);
+        const s = ctx.createBufferSource(); s.buffer = imp; s.connect(tap); s.start(t);
+        scheduled.push(t); next++;
+      }
+    });
+    // round-trip check of the tempo math
+    let maxRt = 0;
+    for (let b = -4; b < 40; b += 0.37) maxRt = Math.max(maxRt, Math.abs(cond.timeToBeat(cond.beatToTime(b)) - b));
+    const end = cond.beatToTime(N) + 0.6;
+    const wait = () => {
+      if (ctx.currentTime < end && detected.length < N) { setTimeout(wait, 50); return; }
+      sched.stop();
+      let maxErr = 0;
+      for (let i = 0; i < N; i++) {
+        const a = detected[i];
+        const errMs = a === undefined ? NaN : (a - scheduled[i]) * 1000;
+        if (!(Math.abs(errMs) <= maxErr)) maxErr = Math.abs(errMs);
+        log(`beat ${String(i).padStart(2)}  bpm ${cond.bpmAt(i).toFixed(1).padStart(5)}  scheduled ${scheduled[i].toFixed(5)} s  actual ${a === undefined ? '  missing' : a.toFixed(5) + ' s'}  err ${errMs.toFixed(3)} ms`);
+      }
+      const result = { n: N, detected: detected.length, maxErrMs: maxErr, roundTripMaxBeats: maxRt,
+        lastIntervalMs: (scheduled[N - 1] - scheduled[N - 2]) * 1000, firstIntervalMs: (scheduled[1] - scheduled[0]) * 1000 };
+      log('RESULT ' + JSON.stringify(result));
+      window.__result = result;
+    };
+    wait();
+  };
+  setup.then(() => (ctx.state === 'running' ? start() : ctx.resume().then(start)));
+});
+</script>
+</body>
+</html>

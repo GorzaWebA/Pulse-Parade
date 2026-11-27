@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1030">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Pulse Parade is a feel-the-beat game with no tutorials to read. Watch, listen, and tap in time with a cast of odd little characters.">
+  <title>Pulse Parade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231b1030'/%3E%3Cpath d='M6 36h12l6-16 8 28 7-20 4 8h15' fill='none' stroke='%23ffd23f' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Pulse Parade game stage"></canvas>
+
+  <div id="ui">
+    <!-- 1. Tap to start (creates the AudioContext inside a user gesture) -->
+    <section id="scr-start" class="screen active" aria-label="Start">
+      <button id="btn-start" class="start-hit" aria-label="Tap to start">
+        <span class="logo" aria-hidden="true">
+          <span class="logo-word">PULSE</span>
+          <svg class="logo-pulse" viewBox="0 0 220 40"><path d="M4 22h46l10-16 14 30 12-22 8 10h122" /></svg>
+          <span class="logo-word alt">PARADE</span>
+        </span>
+        <span class="start-cta">Tap to start</span>
+        <span class="start-sub">Sound on · headphones recommended</span>
+      </button>
+    </section>
+
+    <!-- 2. Title -->
+    <section id="scr-title" class="screen" aria-label="Title">
+      <div class="title-wrap">
+        <h1 class="logo big">
+          <span class="logo-word">PULSE</span>
+          <svg class="logo-pulse" viewBox="0 0 220 40" aria-hidden="true"><path d="M4 22h46l10-16 14 30 12-22 8 10h122" /></svg>
+          <span class="logo-word alt">PARADE</span>
+        </h1>
+        <p class="tagline">Pulse Parade is a feel-the-beat game with no tutorials to read. Watch, listen, and tap in time with a cast of odd little characters. Nail the groove to earn a Superb rating; miss it and the beat moves on without you.</p>
+        <nav class="menu">
+          <button class="btn primary" data-go="select">Play</button>
+          <button class="btn" data-go="calib">Calibrate</button>
+          <button class="btn" data-go="settings">Settings</button>
+        </nav>
+        <p class="hint">One button: <kbd>Space</kbd> <kbd>Enter</kbd> click or tap</p>
+      </div>
+    </section>
+
+    <!-- 3. Stage select -->
+    <section id="scr-select" class="screen scroll" aria-label="Stage select">
+      <header class="bar">
+        <button class="btn small ghost" data-go="title" aria-label="Back">‹ Back</button>
+        <h2>Stages</h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div id="cards" class="cards"></div>
+      <p class="hint center">Get <b>OK</b> or better to unlock the next stage. Clear all six to open the Remix.</p>
+    </section>
+
+    <!-- 4. Settings -->
+    <section id="scr-settings" class="screen scroll" aria-label="Settings">
+      <header class="bar">
+        <button class="btn small ghost" data-go="title" aria-label="Back">‹ Back</button>
+        <h2>Settings</h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="panel">
+        <label class="row"><span>Master volume</span><input type="range" id="set-master" min="0" max="100"><output id="out-master"></output></label>
+        <label class="row"><span>Music</span><input type="range" id="set-music" min="0" max="100"><output id="out-music"></output></label>
+        <label class="row"><span>Sound effects</span><input type="range" id="set-sfx" min="0" max="100"><output id="out-sfx"></output></label>
+        <div class="row">
+          <span>Latency offset</span>
+          <span class="stepper">
+            <button class="btn tiny" id="off-minus" aria-label="Decrease offset">−</button>
+            <input type="range" id="set-offset" min="-250" max="250" step="1" aria-label="Latency offset in milliseconds">
+            <button class="btn tiny" id="off-plus" aria-label="Increase offset">+</button>
+          </span>
+          <output id="out-offset"></output>
+        </div>
+        <p class="note">Positive = you hear (or tap) late. Use <b>Calibrate</b> to measure it automatically.</p>
+        <label class="row check"><span>Reduced flashing</span><input type="checkbox" id="set-flash"></label>
+        <label class="row check"><span>Reduced motion (no shake)</span><input type="checkbox" id="set-motion"></label>
+        <div class="row buttons">
+          <button class="btn" data-go="calib">Calibrate</button>
+          <button class="btn danger" id="btn-reset">Reset progress</button>
+        </div>
+        <p class="note">Press <kbd>D</kbd> any time for timing debug info. <kbd>Esc</kbd> pauses.</p>
+      </div>
+    </section>
+
+    <!-- 5. Calibration -->
+    <section id="scr-calib" class="screen" aria-label="Calibration">
+      <header class="bar">
+        <button class="btn small ghost" id="calib-back" aria-label="Back">‹ Back</button>
+        <h2>Calibrate</h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="calib-box">
+        <p id="calib-msg" class="calib-msg">Tap along with the clicks.</p>
+        <div class="row buttons" id="calib-buttons">
+          <button class="btn" id="calib-retry">Retry</button>
+          <button class="btn primary" id="calib-save">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Results -->
+    <section id="scr-results" class="screen" aria-label="Results">
+      <div class="results">
+        <p class="res-stage" id="res-stage"></p>
+        <div class="stamp" id="res-rank"></div>
+        <p class="res-comment" id="res-comment"></p>
+        <div class="res-grid">
+          <div><span class="k">Score</span><span class="v" id="res-score"></span></div>
+          <div><span class="k">Accuracy</span><span class="v" id="res-acc"></span></div>
+          <div><span class="k">Perfect</span><span class="v p" id="res-p"></span></div>
+          <div><span class="k">Good</span><span class="v g" id="res-g"></span></div>
+          <div><span class="k">Miss</span><span class="v m" id="res-m"></span></div>
+          <div><span class="k">Best combo</span><span class="v" id="res-combo"></span></div>
+        </div>
+        <p class="res-unlock" id="res-unlock"></p>
+        <nav class="menu row-menu">
+          <button class="btn" id="res-retry">Try again</button>
+          <button class="btn primary" id="res-next">Next stage</button>
+          <button class="btn ghost" id="res-stages">Stages</button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- HUD (in-stage) -->
+    <div id="hud" hidden>
+      <button id="btn-pause" class="hud-btn" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+      </button>
+    </div>
+
+    <!-- Pause -->
+    <section id="scr-pause" class="screen dim" aria-label="Paused">
+      <div class="pause-box">
+        <h2>Paused</h2>
+        <nav class="menu">
+          <button class="btn primary" id="pause-resume">Resume</button>
+          <button class="btn" id="pause-restart">Restart</button>
+          <button class="btn ghost" id="pause-quit">Quit to stages</button>
+        </nav>
+      </div>
+    </section>
+
+    <pre id="debug" hidden></pre>
+  </div>
+
+  <noscript><p class="noscript">Pulse Parade needs JavaScript and Web Audio.</p></noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
