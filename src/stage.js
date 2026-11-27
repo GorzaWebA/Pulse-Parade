@@ -20,6 +20,7 @@ export class StageRunner {
     this.lastT = 0;
     this.comboShown = 0;
     this.comboPulse = 0;
+    this.comboW = { n: -1, w: 0 };
     this.lastInput = { raw: 0, adj: 0, errMs: null, grade: '' };
     this.log = []; // scheduled vs judged times (debug / tests)
   }
@@ -179,7 +180,9 @@ export class StageRunner {
       ctx.strokeText(str, 0, 0);
       ctx.fillStyle = combo >= 20 ? '#ff5fa2' : combo >= 10 ? '#ffd23f' : '#fff8ec';
       ctx.fillText(str, 0, 0);
-      const w = ctx.measureText(str).width;
+      // measureText allocates a TextMetrics object: only measure when the number changes
+      if (this.comboW.n !== combo) { this.comboW.n = combo; this.comboW.w = ctx.measureText(str).width; }
+      const w = this.comboW.w;
       ctx.font = font(900, 18);
       ctx.lineWidth = 6;
       ctx.strokeText('COMBO', w + 8, 6);
@@ -247,7 +250,7 @@ export class StageRunner {
     const beat = c.timeToBeat(t);
     const L = this.lastInput;
     const j = this.judge;
-    return `beat           ${beat.toFixed(2)}  (bar ${Math.floor(beat / 4)}, beat ${(((Math.floor(beat) % 4) + 4) % 4) + 1})\n` +
+    return `beat           ${beat.toFixed(2)}  (bar ${Math.floor(beat / 4) + 1}, beat ${(((Math.floor(beat) % 4) + 4) % 4) + 1})\n` +
       `bpm            ${c.bpmAt(beat).toFixed(1)}\n` +
       `last input     ${L.errMs == null ? '—' : (L.errMs >= 0 ? '+' : '') + L.errMs.toFixed(1) + ' ms'}  ${L.grade}\n` +
       `notes          ${j.judged}/${j.total}  P${j.perfect} G${j.good} M${j.miss} stray ${j.stray}\n` +

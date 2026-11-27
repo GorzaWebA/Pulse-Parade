@@ -231,9 +231,10 @@ function drawKitchen(ctx, hw, hh, beat, swing, rush) {
   ctx.save();
   ctx.translate(-20, -50);
   ctx.globalAlpha = swing ? 1 : rush ? 0.9 : 0.35;
-  ctx.strokeStyle = swing ? PAL.sign : rush ? '#ffd23f' : '#ffffff'; ctx.lineWidth = 4;
+  const signCol = swing ? PAL.sign : rush ? '#ffd23f' : '#ffffff';
+  ctx.strokeStyle = signCol; ctx.lineWidth = 4;
   roundRect(ctx, -70, -26, 140, 52, 14); ctx.stroke();
-  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fillStyle = signCol;
   ctx.font = '900 24px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(swing ? 'SWING!' : rush ? 'RUSH!' : 'OPEN', 0, 2);

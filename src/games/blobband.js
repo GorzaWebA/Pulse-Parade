@@ -140,7 +140,7 @@ export class BlobBand extends Minigame {
     const bar = Math.floor(beat / 4);
     const role = beat < 0 ? 'count' : this.info(bar).role;
     const myTurn = role === 'play';
-    drawBackdrop(ctx, hw, hh, beat);
+    drawBackdrop(ctx, hw, hh, this.fx.reducedFlash ? 0 : beat);
     drawSpot(ctx, X_LEAD, FLOOR, role === 'cue' ? 1 : 0.25, hh);
     drawSpot(ctx, (X_C1 + X_ME) / 2 + 40, FLOOR, myTurn ? 1 : 0.2, hh, 300);
     drawFloor(ctx, hw, hh);

@@ -149,6 +149,33 @@ const { serve } = require('./serve.cjs');
     await page.close();
   }
 
+  // ── no input → Try Again; button mashing must not be rewarded ──
+  {
+    const run = async (mash) => {
+      const page = await browser.newPage();
+      watch(page);
+      await page.goto(BASE + '?test&unlockall&stage=echocats');
+      await page.click('#btn-start');
+      if (mash) {
+        await page.evaluate(() => {
+          window.__mash = setInterval(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' }));
+          }, 80);
+        });
+      }
+      await page.waitForFunction(() => document.getElementById('scr-results').classList.contains('active'), null, { timeout: 120000 });
+      const r = await page.evaluate(() => { clearInterval(window.__mash); const s = window.__pp.lastStats; return { rank: s.rank, acc: s.accuracy, miss: s.miss, total: s.total, stray: s.stray, comment: s.comment }; });
+      const rankText = await page.textContent('#res-rank');
+      await page.close();
+      return { ...r, rankText };
+    };
+    const [idle, mash] = await Promise.all([run(false), run(true)]);
+    check(idle.rank === 'tryagain' && idle.miss === idle.total && idle.rankText === 'Try Again' && idle.comment.length > 0,
+      `no input: ${idle.rankText}, ${idle.miss}/${idle.total} missed — "${idle.comment}"`);
+    check(mash.rank === 'tryagain', `mashing 12 taps/s: ${mash.rank}, accuracy ${mash.acc.toFixed(1)}%, ${mash.stray} stray taps`);
+  }
+
   check(errors.length === 0, `zero console errors across all flows ${errors.join(' | ')}`);
   await browser.close();
   server.close();

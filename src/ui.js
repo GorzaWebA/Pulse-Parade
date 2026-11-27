@@ -49,7 +49,7 @@ export class UI {
     if (name === 'settings') this.syncSettings();
     // keyboard users: focus the first sensible control
     const scr = this.screens[name];
-    if (scr) {
+    if (scr && name !== 'results') {
       const f = scr.querySelector('.btn.primary, .card:not(.locked), .btn');
       if (f && name !== 'start') setTimeout(() => f.focus({ preventScroll: true }), 30);
     }
@@ -163,7 +163,16 @@ export class UI {
     $('res-unlock').textContent = extra.unlocked ? `New stage unlocked: ${extra.unlocked}!` : extra.newBest ? 'New best score!' : '';
     const next = $('res-next');
     next.hidden = !extra.next;
+    // Players are often still tapping when the song ends: ignore the buttons briefly so a
+    // late Space/tap cannot restart the stage by accident.
+    const btns = this.screens.results.querySelectorAll('button');
+    btns.forEach((b) => { b.disabled = true; });
     this.show('results');
+    setTimeout(() => {
+      btns.forEach((b) => { b.disabled = false; });
+      const f = next.hidden ? $('res-retry') : next;
+      if (this.current === 'results') f.focus({ preventScroll: true });
+    }, 900);
   }
 
   calibMessage(html, showButtons, canSave = false) {
