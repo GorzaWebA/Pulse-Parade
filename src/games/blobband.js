@@ -171,7 +171,7 @@ export class BlobBand extends Minigame {
     const sinceMe = (t - this.meLast) / spb;
     let act = action(sinceMe, 0.22, 0.5);
     const nx = this.judge.next();
-    if (nx && sinceMe > 0.3) {
+    if (nx && nx.game === this && sinceMe > 0.3) {
       const dn = beat - nx.beat;
       if (dn > -0.22 && dn < 0) act = action(dn, 0.22, 0.5) * 0.6;
     }

@@ -1,0 +1,157 @@
+// UI flow checks:  node tests/flow.cjs
+//  - stage cards lock/unlock from saved progress; Remix locked until all six are cleared
+//  - Esc pauses: AudioContext suspended, beat frozen; Resume continues the clock
+//  - losing focus (blur) mid-stage auto-pauses
+//  - touch taps on a phone-sized viewport reach the judge; page does not scroll/zoom
+//  - D toggles the debug overlay; settings persist; zero console errors throughout
+const { chromium, devices } = require('playwright');
+const { serve } = require('./serve.cjs');
+
+(async () => {
+  const server = await serve(0);
+  const BASE = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  let failed = 0;
+  const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failed++; };
+  const errors = [];
+  const watch = (page) => {
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+  };
+
+  // ── progression ──
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    watch(page);
+    await page.goto(BASE + '?test');
+    await page.click('#btn-start');
+    await page.click('[data-go="select"]');
+    await page.waitForTimeout(300);
+    let locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
+    check(JSON.stringify(locked) === JSON.stringify([false, true, true, true, true, true, true]), `fresh save: only stage 1 unlocked ${JSON.stringify(locked)}`);
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('pulseparade.v1') || '{"settings":{},"progress":{}}');
+      d.progress = { blobband: { rank: 'ok', score: 3000, accuracy: 70, flawless: false, plays: 1 } };
+      localStorage.setItem('pulseparade.v1', JSON.stringify(d));
+    });
+    await page.reload();
+    await page.click('#btn-start');
+    await page.click('[data-go="select"]');
+    await page.waitForTimeout(300);
+    locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
+    check(!locked[0] && !locked[1] && locked[2], 'OK on stage 1 unlocks stage 2 only');
+    const medal = await page.$eval('.card .medal', (m) => m.className).catch(() => '');
+    check(medal.includes('silver'), `stage 1 card shows a silver (OK) medal (${medal})`);
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
+      for (const id of ['blobband', 'pogopals', 'dumpling', 'echocats', 'barber']) d.progress[id] = { rank: 'superb', score: 5000, accuracy: 95, flawless: true, plays: 1 };
+      localStorage.setItem('pulseparade.v1', JSON.stringify(d));
+    });
+    await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
+    locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
+    check(!locked[5] && locked[6], 'five cleared: Night Drummers open, Remix still locked');
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
+      d.progress.night = { rank: 'tryagain', score: 1000, accuracy: 40, flawless: false, plays: 1 };
+      localStorage.setItem('pulseparade.v1', JSON.stringify(d));
+    });
+    await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
+    locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
+    check(locked[6], 'Try Again on stage 6 keeps the Remix locked');
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
+      d.progress.night.rank = 'ok';
+      localStorage.setItem('pulseparade.v1', JSON.stringify(d));
+    });
+    await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
+    locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
+    check(!locked[6], 'all six cleared: Remix unlocked');
+    await page.close();
+  }
+
+  // ── pause / resume / blur / debug ──
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    watch(page);
+    await page.goto(BASE + '?test');
+    await page.click('#btn-start');
+    await page.click('[data-go="select"]');
+    await page.waitForTimeout(200);
+    await page.click('.card:not(.locked)');
+    await page.waitForTimeout(6500);
+    const beatAt = () => page.evaluate(() => window.__pp.conductor.timeToBeat(window.__pp.audio.now()));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const st = await page.evaluate(() => ({ s: window.__pp.audio.ctx.state, scr: document.querySelector('.screen.active').id }));
+    check(st.s === 'suspended' && st.scr === 'scr-pause', `Esc pauses: context ${st.s}, screen ${st.scr}`);
+    const b1 = await beatAt(); await page.waitForTimeout(700); const b2 = await beatAt();
+    check(Math.abs(b2 - b1) < 1e-6, `beat frozen while paused (${b1.toFixed(4)} → ${b2.toFixed(4)})`);
+    await page.click('#pause-resume');
+    await page.waitForTimeout(800);
+    const b3 = await beatAt();
+    const st2 = await page.evaluate(() => window.__pp.audio.ctx.state);
+    check(st2 === 'running' && b3 > b2 + 0.5 && b3 < b2 + 3, `resume continues the clock (${b2.toFixed(2)} → ${b3.toFixed(2)}, ${st2})`);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForTimeout(300);
+    const st3 = await page.evaluate(() => ({ s: window.__pp.audio.ctx.state, scr: document.querySelector('.screen.active').id }));
+    check(st3.s === 'suspended' && st3.scr === 'scr-pause', `losing focus auto-pauses (${st3.s}, ${st3.scr})`);
+    await page.click('#pause-resume');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('KeyD');
+    await page.waitForTimeout(250);
+    const dbg = await page.evaluate(() => ({ hidden: document.getElementById('debug').hidden, text: document.getElementById('debug').textContent }));
+    check(!dbg.hidden && /audio ctx time/.test(dbg.text) && /beat/.test(dbg.text) && /last input/.test(dbg.text), 'D shows debug overlay with audio time, beat and last input error');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(250);
+    const dbg2 = await page.evaluate(() => document.getElementById('debug').textContent);
+    console.log('     ' + dbg2.split('\n').join('\n     '));
+    await page.keyboard.press('KeyD');
+    await page.click('#btn-pause');
+    await page.waitForTimeout(200);
+    await page.click('#pause-quit');
+    await page.waitForTimeout(400);
+    const scr = await page.evaluate(() => document.querySelector('.screen.active').id);
+    check(scr === 'scr-select', `quit returns to stage select (${scr})`);
+    await page.close();
+  }
+
+  // ── touch on a phone ──
+  {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+    const page = await ctx.newPage();
+    watch(page);
+    await page.goto(BASE + '?test&unlockall&stage=blobband');
+    await page.tap('#btn-start');
+    await page.waitForTimeout(1500);
+    const before = await page.evaluate(() => window.__pp.runner.judge.stray + window.__pp.runner.judge.judged);
+    for (let i = 0; i < 3; i++) { await page.touchscreen.tap(200, 500); await page.waitForTimeout(150); }
+    const after = await page.evaluate(() => window.__pp.runner.judge.stray + window.__pp.runner.judge.judged);
+    check(after - before === 3, `3 touch taps reached the judge (${after - before})`);
+    const scroll = await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight <= window.innerHeight + 1]);
+    check(scroll[0] === 0 && scroll[1], 'page did not scroll');
+    const ta = await page.evaluate(() => getComputedStyle(document.getElementById('view')).touchAction);
+    check(ta === 'none', `canvas touch-action: ${ta}`);
+    await ctx.close();
+  }
+
+  // ── settings persist ──
+  {
+    const page = await browser.newPage();
+    watch(page);
+    await page.goto(BASE + '?test');
+    await page.click('#btn-start');
+    await page.click('[data-go="settings"]');
+    await page.click('#off-plus'); await page.click('#off-plus');
+    await page.check('#set-flash');
+    const s = await page.evaluate(() => JSON.parse(localStorage.getItem('pulseparade.v1')).settings);
+    const off = await page.evaluate(() => window.__pp.input.offset);
+    check(s.reducedFlash === true && Math.abs(off * 1000 - s.offsetMs) < 1e-6, `settings saved (offset ${s.offsetMs} ms, reducedFlash ${s.reducedFlash}) and applied to input`);
+    await page.close();
+  }
+
+  check(errors.length === 0, `zero console errors across all flows ${errors.join(' | ')}`);
+  await browser.close();
+  server.close();
+  console.log(failed ? `\n${failed} check(s) failed` : '\nall flow checks passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

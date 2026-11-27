@@ -449,15 +449,17 @@ export class AudioEngine {
     o2.frequency.exponentialRampToValueAtTime(440 * pitch, t + Math.max(0.1, rampDur));
     const am = ctx.createOscillator(); am.frequency.setValueAtTime(18, t);
     am.frequency.linearRampToValueAtTime(60, t + Math.max(0.1, rampDur));
+    // tremolo stage (0.65 ± 0.35) kept separate from the envelope so release is clean
     const amg = ctx.createGain(); amg.gain.value = 0.35;
+    const trem = ctx.createGain(); trem.gain.value = 0.65;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6;
     f.frequency.setValueAtTime(500, t);
     f.frequency.exponentialRampToValueAtTime(4200, t + Math.max(0.1, rampDur));
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.05);
-    am.connect(amg); amg.connect(g.gain);
-    o.connect(f); o2.connect(f); f.connect(g); g.connect(this.out(bus, pan));
+    am.connect(amg); amg.connect(trem.gain);
+    o.connect(f); o2.connect(f); f.connect(trem); trem.connect(g); g.connect(this.out(bus, pan));
     o.start(t); o2.start(t); am.start(t);
     const maxEnd = t + 8;
     o.stop(maxEnd); o2.stop(maxEnd); am.stop(maxEnd);

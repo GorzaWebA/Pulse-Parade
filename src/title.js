@@ -72,7 +72,7 @@ export class TitleScene {
       ctx.beginPath(); ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y); ctx.lineTo(x + sway, y + 26); ctx.closePath(); ctx.fill();
     }
     // road
-    const roadY = hh * 0.55;
+    const roadY = hh * 0.64;
     ctx.fillStyle = '#2b1640';
     ctx.fillRect(-hw, roadY, hw * 2, hh - roadY);
     ctx.fillStyle = '#3d1f5a';
@@ -82,7 +82,7 @@ export class TitleScene {
     for (let x = -hw - dash + off; x < hw + dash; x += dash) ctx.fillRect(x, roadY + 46, 40, 6);
     // the parade: every mascot, marching on the beat
     const n = this.stages.length;
-    const spacing = 190;
+    const spacing = 170;
     const total = spacing * n;
     const span = Math.max(total, hw * 2 + 200);
     for (let i = 0; i < n; i++) {
@@ -90,7 +90,7 @@ export class TitleScene {
       if (x < -hw - 120 || x > hw + 120) continue;
       const bob = pulse(beat, 6);
       const step = Math.abs(Math.sin(beat * Math.PI));
-      this.stages[i].drawMascot(ctx, x, roadY + 4 - step * 10, 0.9, beat, t, bob);
+      this.stages[i].drawMascot(ctx, x, roadY + 4 - step * 10, 0.72, beat, t, bob);
     }
     // confetti
     for (let i = 0; i < 40; i++) {
