@@ -12,7 +12,7 @@ import { DumplingLine } from './dumplingline.js';
 import { EchoCats } from './echocats.js';
 import { RocketBarber } from './rocketbarber.js';
 import { NightDrummers } from './nightdrummers.js';
-import { font, clamp, vgrad, hash } from '../gfx.js';
+import { font, clamp, vgrad, hash, roundRect } from '../gfx.js';
 
 const GAMES = { blobband: BlobBand, pogopals: PogoPals, dumpling: DumplingLine, echocats: EchoCats, barber: RocketBarber, night: NightDrummers };
 
@@ -147,9 +147,13 @@ export class Remix extends Minigame {
       const a = clamp(1.5 - into, 0, 1);
       ctx.globalAlpha = a;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(900, 26); ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1b1030';
-      ctx.strokeText(ch.title, 0, -hh + 44);
-      ctx.fillStyle = ch.color; ctx.fillText(ch.title, 0, -hh + 44);
+      // a pill in the minigame's colour, so the title reads on any background
+      ctx.fillStyle = '#1b1030';
+      roundRect(ctx, -132, -hh + 22, 264, 46, 23); ctx.fill();
+      ctx.strokeStyle = ch.color; ctx.lineWidth = 4;
+      roundRect(ctx, -132, -hh + 22, 264, 46, 23); ctx.stroke();
+      ctx.font = font(900, 24);
+      ctx.fillStyle = '#fff8ec'; ctx.fillText(ch.title, 0, -hh + 46);
       ctx.globalAlpha = 1;
     }
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';

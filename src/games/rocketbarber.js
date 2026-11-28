@@ -229,8 +229,8 @@ export class RocketBarber extends Minigame {
   static drawThumb(ctx, w, h) {
     ctx.save();
     ctx.fillStyle = vgrad(ctx, 0, h, [0, PAL.bgTop, 1, PAL.bgBot]); ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h * 0.5); ctx.scale(h / 520, h / 520);
-    drawSalon(ctx, 480, 260, 0, 0);
+    ctx.translate(w / 2, h * 0.6); ctx.scale(h / 560, h / 560);
+    drawSalon(ctx, 520, 340, 0, 0);
     const cust = { tufts: 4, hair: HAIR[0], skin: SKIN[2], seed: 1, cut: 0 };
     drawCustomer(ctx, CUST_X, CUST_Y, cust, [], 0, 0, 0);
     drawDrone(ctx, DRONE_X, DRONE_Y, 0.6, 0, 0);
