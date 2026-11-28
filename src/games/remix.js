@@ -12,7 +12,11 @@ import { DumplingLine } from './dumplingline.js';
 import { EchoCats } from './echocats.js';
 import { RocketBarber } from './rocketbarber.js';
 import { NightDrummers } from './nightdrummers.js';
-import { font, clamp, vgrad, hash, roundRect } from '../gfx.js';
+import { clamp, poster, INK, roundRect, line } from '../gfx.js';
+import { drawLetters, measure } from '../lettering.js';
+
+const BANNER = { fill: '#ffd23f', middle: true, align: 'center', shadow: 0 };
+const REMIX_TAG = { fill: '#ff5fa2', middle: true, align: 'left', outline: 1.1, shadow: 0.6 };
 
 const GAMES = { blobband: BlobBand, pogopals: PogoPals, dumpling: DumplingLine, echocats: EchoCats, barber: RocketBarber, night: NightDrummers };
 
@@ -35,17 +39,17 @@ export const CHART = [
 
 export class Remix extends Minigame {
   static meta = {
-    id: 'remix', title: 'Remix', bpm: 132, hint: 'Everyone, all at once!', blurb: 'All six, faster',
+    id: 'remix', title: 'Remix', bpm: 132, hint: 'Everyone, back to back', blurb: 'All six, faster',
     color: '#ff5fa2', mechanic: 'tap + hold', remix: true,
   };
 
   static comments = {
-    superb: ['The whole parade is dancing in your honour. Superb!', 'Six games, one groove, zero fear.'],
-    flawless: 'A flawless Remix. The cast has formed a fan club.',
-    ok: ['You kept up with the whole cast. Not bad at all!', 'A wobbly encore, but the parade marched on.'],
-    tryagain: ['The parade got a little out of step.', 'Each chunk shows you its pattern first — watch and listen.'],
+    superb: ['The whole parade is dancing for you.', 'Six games in a row and you never slipped.'],
+    flawless: 'A perfect Remix. The cast wants an encore.',
+    ok: ['You kept up with the whole cast.', 'A wobbly encore, but the parade marched on.'],
+    tryagain: ['The parade got out of step.', 'Every chunk shows you its pattern first. Watch, then play.'],
     rush: 'The faster tempo made you rush. Ride the groove.',
-    drag: 'You trailed behind the faster tempo. Lean in!',
+    drag: 'You trailed behind the faster tempo. Lean in.',
   };
 
   constructor(env) {
@@ -142,40 +146,31 @@ export class Remix extends Minigame {
       ctx.fillStyle = col;
       ctx.beginPath(); ctx.moveTo(x - 200, -hh); ctx.lineTo(x + 360, -hh); ctx.lineTo(x + 160, hh); ctx.lineTo(x - 400, hh); ctx.closePath(); ctx.fill();
     }
-    // chunk banner
+    // chunk banner: the name of the minigame you're about to play
     if (beat >= -0.5 && into < 1.5) {
-      const a = clamp(1.5 - into, 0, 1);
-      ctx.globalAlpha = a;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      // a pill in the minigame's colour, so the title reads on any background
-      ctx.fillStyle = '#1b1030';
-      roundRect(ctx, -132, -hh + 22, 264, 46, 23); ctx.fill();
-      ctx.strokeStyle = ch.color; ctx.lineWidth = 4;
-      roundRect(ctx, -132, -hh + 22, 264, 46, 23); ctx.stroke();
-      ctx.font = font(900, 24);
-      ctx.fillStyle = '#fff8ec'; ctx.fillText(ch.title, 0, -hh + 46);
+      ctx.globalAlpha = clamp(1.5 - into, 0, 1);
+      // a paper sticker behind the name, so it reads on every scene
+      const bw = measure(ch.title, 24) + 44;
+      roundRect(ctx, -bw / 2 + 5, -hh + 62, bw, 46, 16); ctx.fillStyle = INK; ctx.fill();
+      roundRect(ctx, -bw / 2, -hh + 57, bw, 46, 16); ctx.fillStyle = '#fff4e0'; ctx.fill(); line(ctx, 3.5);
+      BANNER.fill = ch.color;
+      drawLetters(ctx, ch.title, 0, -hh + 80, 24, BANNER);
       ctx.globalAlpha = 1;
     }
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = font(900, 16); ctx.fillStyle = '#ff5fa2';
-    ctx.fillText('REMIX', -hw + 24, hh - 28);
+    drawLetters(ctx, 'REMIX', -hw + 20, hh - 26, 16, REMIX_TAG);
   }
 
   static drawMascot(ctx, x, y, s, beat, t, bob) { BlobBand.drawMascot(ctx, x, y, s, beat, t, bob); }
 
+  /** Stage-card poster: the whole cast lined up for the finale. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, 0, h, [0, '#2a0f4a', 0.6, '#8a2f7a', 1, '#ff5fa2']); ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 40; i++) {
-      ctx.fillStyle = ['#ffd23f', '#3ee0b5', '#5cc8ff', '#ff8c42'][i % 4];
-      ctx.globalAlpha = 0.8;
-      ctx.fillRect(hash(i) * w, hash(i + 9) * h * 0.6, 8, 5);
-    }
-    ctx.globalAlpha = 1;
+    poster(ctx, w, h, '#ff8fbf', '#ff5fa2', '#fff4e0');
+    ctx.fillStyle = '#5a2a7a'; ctx.fillRect(0, h * 0.86, w, h * 0.14);
+    ctx.fillStyle = INK; ctx.fillRect(0, h * 0.86 - 2, w, 4);
     const list = [BlobBand, PogoPals, DumplingLine, EchoCats, RocketBarber, NightDrummers];
-    ctx.translate(0, h * 0.92);
-    const sc = h / 300;
-    list.forEach((S, i) => S.drawMascot(ctx, w * (0.1 + i * 0.16), 0, sc * 0.9, 0.25, 0, 0.5));
+    const sc = h / 400;
+    list.forEach((S, i) => S.drawMascot(ctx, w * (0.1 + i * 0.16), h * 0.88, sc, 0.25, 0, 0.5));
     ctx.restore();
   }
 }

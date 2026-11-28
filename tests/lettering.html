@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Parade Letters — specimen</title>
+<style>body{background:#ffd9a8;margin:16px;font:14px monospace}canvas{display:block;background:#5b2a83;margin-bottom:12px}.row{margin:6px 0}</style></head>
+<body>
+<canvas id="c" width="1200" height="420"></canvas>
+<div id="svg"></div>
+<script type="module">
+import { drawLetters, lettersSVG } from '../src/lettering.js';
+const ctx = document.getElementById('c').getContext('2d');
+const lines = ['ABCDEFGHIJKLM', 'NOPQRSTUVWXYZ', '0123456789 !?.,:-+/%', 'PERFECT! GOOD MISS'];
+const cols = ['#ffd23f', '#ff5fa2', '#3ee0b5', '#fff4e0'];
+lines.forEach((l, i) => drawLetters(ctx, l, 24, 70 + i * 95, 56, { fill: cols[i], align: 'left' }));
+const box = document.getElementById('svg');
+box.innerHTML = ['SUPERB!', 'TRY AGAIN', 'OK', 'BLOB BAND', 'SING IT BACK', 'MASTER VOLUME 80%', 'THE LEADER WANTS YOU IN THE BAND.']
+  .map((t, i) => `<div class="row">${lettersSVG(t, 18 + (i % 3) * 14, { fill: cols[i % 4] })}</div>`).join('');
+window.__done = true;
+</script></body></html>

@@ -75,7 +75,7 @@ class App {
   unlockAndGo() {
     if (this.mode !== 'start') return;
     try { this.audio.unlock(); } catch (e) {
-      document.querySelector('.start-cta').textContent = 'Web Audio is not available in this browser';
+      this.ui.btnText(document.querySelector('.start-cta'), 'This browser has no Web Audio');
       return;
     }
     this.audio.ctx.onstatechange = () => {
@@ -262,6 +262,11 @@ class App {
     const t = this.audio.ready ? this.audio.now() : perf / 1000;
     const scene = this.scene;
     scene.update(t);
+    // the logo bobs on the menu music's beat (or a steady 100 BPM before audio starts)
+    if (this.mode === 'start' || this.mode === 'title') {
+      const b = this.title.beatAt(t);
+      this.ui.beatLogo(Math.exp(-(b - Math.floor(b)) * 6));
+    }
     const ctx = this.ctx, v = this.view;
     const fx = this.fx;
     const sx = scene === this.runner ? fx.shakeX : 0, sy = scene === this.runner ? fx.shakeY : 0;

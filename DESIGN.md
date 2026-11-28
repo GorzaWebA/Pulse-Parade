@@ -16,7 +16,8 @@ index.html ──> src/main.js  (boot, screen state machine, rAF render loop)
                  ├─ calibrate.js  Tap-along latency calibration scene
                  ├─ title.js      Title-screen parade scene (also uses the conductor)
                  ├─ fx.js         Pooled particles, popups, shake, flash
-                 ├─ gfx.js        Allocation-free drawing helpers
+                 ├─ gfx.js        Allocation-free drawing helpers (ink outlines, shared eyes, posters)
+                 ├─ lettering.js  "Parade Letters": the game's own stroke typeface (canvas + SVG)
                  ├─ save.js       localStorage (settings, progress)
                  ├─ ui.js         DOM screens: start, title, select, settings, results, pause, debug
                  └─ games/
@@ -35,7 +36,23 @@ Every minigame implements the same interface (inherited from `Minigame`):
 | `render(ctx, t, beat, view)` | draw the scene for the heard audio time `t` |
 | `result()` | rank, score, accuracy, comment |
 
-## 2. Timing approach
+## 2. Art direction: "parade sticker"
+
+One set of rules for every screen, so six minigames read as one game:
+
+* **One ink** (`#2a1636`) for every outline, mouth, eye and hard shadow.
+* **Flat fills** with a single white glint; no gradients on characters or props.
+* **Hard offset shadows** on UI (cards, buttons, title cards); never blurred, no glass.
+* **One face**: every character uses the same bean eyes (`gfx.eyes`), even the robots' visors.
+* **Parade Letters**: a monoline typeface drawn from stroke paths (no font files allowed),
+  used for every word on the canvas and in the DOM.
+* Each stage keeps its own palette, but backgrounds stay quieter than characters: props
+  and characters are outlined, distant scenery is not.
+* Copy is short, warm and specific: no puns, no middle-dot metadata, no em dashes.
+
+`docs/playtest.md` is the design review that drove these rules.
+
+## 3. Timing approach
 
 * **One clock.** All game logic uses `AudioContext.currentTime`. `setInterval`/rAF only
   *wake up* the scheduler; they never decide *when* something happens.
@@ -57,7 +74,7 @@ Every minigame implements the same interface (inherited from `Minigame`):
 * **Pause.** `ctx.suspend()` freezes the audio clock, so all scheduled events and the beat
   position freeze with it; `ctx.resume()` continues exactly where it stopped.
 
-## 3. Charts
+## 4. Charts
 
 All stages are **call and response**: a character demonstrates the pattern in bar *n*
 (the cue bar), the player answers in bar *n + 1*. `REST` is one bar of groove only.
@@ -135,7 +152,7 @@ finale:  [0,1,2]
 Blob Band, Pogo Pals, Dumpling Line, Echo Cats, Rocket Barber, Night Drummers, then the
 cycle again with harder patterns, ending on Blob Band. 26 bars ≈ 47 s.
 
-## 4. Scoring
+## 5. Scoring
 
 * Perfect = 1.0, Good = 0.6, Miss = 0. Stray taps near notes count as half a miss
   (prevents button mashing).

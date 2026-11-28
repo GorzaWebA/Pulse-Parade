@@ -6,7 +6,7 @@
 import { Minigame, REST } from './base.js';
 import { pattern } from '../sequencer.js';
 import { SHAPE_DOT, SHAPE_STAR } from '../fx.js';
-import { pulse, eyes, blinkAt, oval, circle, vgrad, clamp, hash, roundRect, shadow } from '../gfx.js';
+import { pulse, eyes, blinkAt, oval, circle, vgrad, clamp, hash, roundRect, shadow, inked, INK, poster } from '../gfx.js';
 
 // ─── Chart: hurdle beats within the bar ────────────────────────────────────────────
 export const CHART = [
@@ -28,7 +28,7 @@ const PAL = {
   grass: '#57b85a', grassDark: '#3f9443', dirt: '#c98d52', dirtDark: '#a8703d', back: '#7cc77f',
   lead: '#ff8c42', leadDark: '#d9692a', leadHelmet: '#2fbf71',
   me: '#4f8dff', meDark: '#2f63c9', meHelmet: '#ff3d5a',
-  pole: '#5d5d73', spring: '#c9ced9', hurdle: '#ff4d4d', hurdleW: '#ffffff', post: '#6d4c35', ink: '#26203a',
+  pole: '#5d5d73', spring: '#c9ced9', hurdle: '#ff4d4d', hurdleW: '#ffffff', post: '#8a5a3a', ink: '#2a1636', lane: '#e0703f',
 };
 
 const PAL_X = -170;    // you
@@ -38,22 +38,23 @@ const BACK_Y = -6;     // back track ground
 const BACK_S = 0.7;    // back track scale (depth)
 const PX_PER_BEAT = 175;
 const HURDLE_LEAD = 0.3; // the hurdle passes under the pal this many beats after take-off
-const BIG = 112, SMALL = 22;
+const BIG = 104, SMALL = 20;
+const PAL_S = 1.25;     // character scale on the tracks
 
 export class PogoPals extends Minigame {
   static meta = {
-    id: 'pogopals', title: 'Pogo Pals', bpm: 110, hint: 'Jump the hurdles!', blurb: 'Hurdles on the beat',
+    id: 'pogopals', title: 'Pogo Pals', bpm: 110, hint: 'Jump the hurdles', blurb: 'Hurdles on the beat',
     color: '#4f8dff', mechanic: 'tap',
   };
 
   static comments = {
-    superb: ['Boing-perfect! The pals want a rematch.', 'Spring-loaded precision. Gold medal bounce!'],
-    flawless: 'Not a single hurdle touched. Olympic pogo material.',
-    ok: ['A few scuffed hurdles, but you crossed the line.', 'Bouncy enough! The orange pal gives you a thumbs-up.'],
-    tryagain: ['Your pal ate a lot of hurdle today.', 'Watch the orange pal: it shows the pattern a bar early.'],
+    superb: ['Clean jumps all the way down the track.', 'The orange pal wants a rematch.'],
+    flawless: 'Not one hurdle touched.',
+    ok: ['A few scuffed hurdles, but you crossed the line.', 'Bouncy enough. The orange pal gives you a thumbs-up.'],
+    tryagain: ['Your pal hit a lot of hurdles today.', 'Watch the orange pal. It jumps the same pattern a bar earlier.'],
     tags: {
-      offbeat: 'The sneaky in-between hurdles got you. Count "one-and-two-and".',
-      canon: 'The non-stop finale tangled you up. Follow the hurdles, not the orange pal.',
+      offbeat: 'The hurdles between the beats got you. Count one-and-two-and.',
+      canon: 'The non-stop finale tangled you up. Watch your own track, not the orange pal.',
       beat: 'Even the on-beat hurdles slipped. Land, then launch, right on the beat.',
     },
   };
@@ -108,7 +109,7 @@ export class PogoPals extends Minigame {
     const tmp = this.jumpB; this.jumpB = this.jumpA; this.jumpA = tmp;
     tmp.lb = this.cond.timeToBeat(t); tmp.land = land;
     this.lastHitT = t;
-    this.hitFx(grade, err, PAL_X, FRONT_Y - 230, PAL.me);
+    this.hitFx(grade, err, PAL_X + 120, FRONT_Y - 300, PAL.me);
     this.fx.burst(PAL_X, FRONT_Y, 6, PAL.dirt, 180, SHAPE_DOT, 5, 0.4, 700);
   }
 
@@ -118,7 +119,7 @@ export class PogoPals extends Minigame {
     const a = this.audio;
     a.thud(a.time, 0.9);
     a.noise(a.time, 0.1, 0.25, 'bandpass', 900, 2, 'sfx', 0.2); // hurdle clatter
-    this.fx.pop('Miss', '', PAL_X, FRONT_Y - 230, '#ff5d5d', 30);
+    this.fx.pop('Miss', '', PAL_X + 120, FRONT_Y - 300, '#ff5d5d', 30);
     this.fx.burst(PAL_X + 40, FRONT_Y - 40, 6, '#fff6b0', 220, SHAPE_STAR, 6, 0.6, 400);
     this.fx.kick(8);
   }
@@ -172,7 +173,7 @@ export class PogoPals extends Minigame {
     const lb = lj ? lj.beat : -1e9;
     const lland = lj ? Math.min(nj ? nj.beat : 1e9, Math.floor(lb) + 1) : -1e9;
     const L = PogoPals.arc(this.arcL, beat, lb, lland, nj ? nj.beat : 1e9);
-    drawPal(ctx, LEAD_X, BACK_Y, BACK_S, L, false, 0, blinkAt(t, 1), beat);
+    drawPal(ctx, LEAD_X, BACK_Y, BACK_S * PAL_S, L, false, 0, blinkAt(t, 1), beat);
 
     // front track (you)
     drawTrack(ctx, hw, FRONT_Y, 1, beat, false);
@@ -189,32 +190,31 @@ export class PogoPals extends Minigame {
     const nn = notes[this.hNote + 1];
     const M = PogoPals.arc(this.arcM, beat, jmp.lb, jmp.land, nn ? nn.beat : 1e9);
     const dizzy = clamp(1 - (t - this.crashAt) / (this.cond.spbAt(beat) * 1.5), 0, 1);
-    drawPal(ctx, PAL_X, FRONT_Y, 1, M, true, dizzy, blinkAt(t, 2), beat);
+    drawPal(ctx, PAL_X, FRONT_Y, PAL_S, M, true, dizzy, blinkAt(t, 2), beat);
   }
 
   static drawMascot(ctx, x, y, s, beat, t) {
     const u = beat - Math.floor(beat);
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.85, s * 0.85);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * 1.3, s * 1.3);
     MASCOT_ARC.h = SMALL * 1.6 * 4 * u * (1 - u); MASCOT_ARC.u = u;
     drawPal(ctx, 0, 0, 1, MASCOT_ARC, true, 0, blinkAt(t, 2), beat);
     ctx.restore();
   }
 
+  /** Stage-card poster: both pals in the air over the same hurdle. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, 0, h, [0, PAL.skyTop, 1, PAL.skyBot]); ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h * 0.5); ctx.scale(h / 520, h / 520);
-    drawScenery(ctx, 480, 260, 0);
-    drawTrack(ctx, 480, BACK_Y, BACK_S, 0, true);
-    drawHurdle(ctx, 60, BACK_Y, BACK_S, false, 0);
-    drawPal(ctx, 60, BACK_Y, BACK_S, { h: 90, u: 0.5, big: true, dur: 1 }, false, 0, 0, 0.5);
-    drawTrack(ctx, 480, FRONT_Y, 1, 0, false);
-    drawHurdle(ctx, -100, FRONT_Y, 1, false, 0);
-    drawHurdle(ctx, 120, FRONT_Y, 1, false, 0);
-    drawPal(ctx, -230, FRONT_Y, 1, { h: 60, u: 0.25, big: true, dur: 1 }, true, 0, 0, 0.25);
+    poster(ctx, w, h, '#7fd3ff', '#5cb8f0', '#ffffff');
+    ctx.fillStyle = PAL.grass; ctx.fillRect(0, h * 0.8, w, h * 0.2);
+    ctx.fillStyle = INK; ctx.fillRect(0, h * 0.8 - 2, w, 4);
+    ctx.translate(w / 2, h * 0.8); ctx.scale(h / 330, h / 330);
+    drawHurdle(ctx, -10, 0, 1.3, false, 0);
+    drawPal(ctx, -160, 0, 1.15, { h: 24, u: 0.7, big: true }, false, 0, 0, 0.7);
+    drawPal(ctx, 130, 0, 1.15, { h: 46, u: 0.35, big: true }, true, 0, 0, 0.35);
     ctx.restore();
   }
 }
+
 
 const MASCOT_ARC = { h: 0, u: 0, big: false };
 
@@ -251,97 +251,96 @@ function drawScenery(ctx, hw, hh, beat) {
 function drawTrack(ctx, hw, y, s, beat, back) {
   ctx.fillStyle = back ? PAL.back : PAL.grass;
   ctx.fillRect(-hw, y, hw * 2, (back ? FRONT_Y - BACK_Y : 400));
-  ctx.fillStyle = back ? PAL.hillNear : PAL.grassDark;
-  ctx.fillRect(-hw, y, hw * 2, 6 * s);
-  // scrolling stripes
+  ctx.fillStyle = INK; ctx.fillRect(-hw, y - 2, hw * 2, back ? 3 : 4);
+  // scrolling mown stripes: the ground moves exactly PX_PER_BEAT per beat
   const step = 60 * s;
   const off = (((-beat * PX_PER_BEAT * s) % step) + step) % step;
-  ctx.fillStyle = back ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.16)';
-  for (let x = -hw - step + off; x < hw + step; x += step) {
-    ctx.fillRect(x, y + 10 * s, 26 * s, 8 * s);
-  }
+  ctx.fillStyle = back ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.18)';
+  for (let x = -hw - step + off; x < hw + step; x += step) ctx.fillRect(x, y + 10 * s, 26 * s, 8 * s);
   if (!back) {
-    ctx.fillStyle = PAL.dirt; ctx.fillRect(-hw, y + 40, hw * 2, 600);
-    ctx.fillStyle = PAL.dirtDark;
-    for (let x = -hw - step + off; x < hw + step; x += step * 1.5) { ctx.fillRect(x, y + 70, 14, 6); ctx.fillRect(x + 40, y + 110, 10, 5); }
+    // the running track below, with lane lines, then the infield
+    ctx.fillStyle = PAL.lane; ctx.fillRect(-hw, y + 44, hw * 2, 900);
+    ctx.fillStyle = INK; ctx.fillRect(-hw, y + 42, hw * 2, 4);
+    ctx.fillStyle = 'rgba(255,244,224,0.85)';
+    for (let k = 0; k < 6; k++) ctx.fillRect(-hw, y + 92 + k * 58, hw * 2, 4);
+    ctx.fillStyle = 'rgba(42,22,54,0.18)';
+    for (let x = -hw - step + off; x < hw + step; x += step * 2) ctx.fillRect(x, y + 60, 18, 5);
   }
 }
 
 function drawHurdle(ctx, x, y, s, cleared, fall) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   if (fall > 0) { ctx.translate(18, 0); ctx.rotate(fall * 1.45); ctx.translate(-18, 0); }
-  ctx.fillStyle = PAL.post;
-  ctx.fillRect(-22, -64, 7, 64); ctx.fillRect(15, -64, 7, 64);
-  ctx.fillStyle = PAL.hurdle;
-  roundRect(ctx, -28, -70, 56, 16, 4); ctx.fill();
+  roundRect(ctx, -23, -64, 8, 66, 3); inked(ctx, PAL.post, 3.5);
+  roundRect(ctx, 15, -64, 8, 66, 3); inked(ctx, PAL.post, 3.5);
+  roundRect(ctx, -30, -72, 60, 18, 5); inked(ctx, PAL.hurdle, 4);
   ctx.fillStyle = PAL.hurdleW;
-  ctx.fillRect(-14, -70, 9, 16); ctx.fillRect(6, -70, 9, 16);
-  if (cleared) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#fff6b0'; circle(ctx, 0, -86, 5); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.fillRect(-15, -70, 9, 14); ctx.fillRect(6, -70, 9, 14);
+  if (cleared) { circle(ctx, 0, -88, 5); inked(ctx, '#fff6b0', 2.5); }
   ctx.restore();
 }
 
-/** A pal on a pogo stick. J = { h: height above ground, u: phase 0..1, big, dur }. */
+/** Ink-outlined limb (a fat ink stroke under a thinner colour stroke). */
+function limb(ctx, x0, y0, x1, y1, w, color) {
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+  ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = w + 7; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+}
+
+/** A pal on a pogo stick. J = { h: height above ground, u: phase 0..1, big }. */
 function drawPal(ctx, x, ground, s, J, me, dizzy, blink, beat) {
   const h = J.h;
-  // spring compression near the ground; stretch in the air
-  const contact = clamp(1 - h / 14, 0, 1);
+  const contact = clamp(1 - h / 14, 0, 1);   // spring compression near the ground
   const rising = J.u < 0.5;
-  const squash = contact * 0.22;
-  const stretch = J.big ? Math.sin(J.u * Math.PI) * 0.12 : 0;
+  const squash = contact * 0.2;
+  const stretch = J.big ? Math.sin(J.u * Math.PI) * 0.1 : 0;
   ctx.save();
   ctx.translate(x, ground - h * s);
   ctx.scale(s, s);
   shadow(ctx, 0, h, 34 * (1 - Math.min(0.6, h / 200)), 7, 0.22);
   const tilt = J.big ? (rising ? -0.12 : 0.08) * Math.sin(J.u * Math.PI) : Math.sin(beat * Math.PI * 2) * 0.03;
   ctx.rotate(tilt + dizzy * Math.sin(beat * 18) * 0.12);
-  // pogo: foot, spring, pole
-  const springLen = 26 * (1 - squash * 1.6);
-  ctx.fillStyle = PAL.pole;
-  roundRect(ctx, -12, -6, 24, 7, 3); ctx.fill();
-  ctx.strokeStyle = PAL.spring; ctx.lineWidth = 4;
+  // pogo: foot, spring, pole, pegs
+  const springLen = 24 * (1 - squash * 1.6);
+  roundRect(ctx, -14, -8, 28, 9, 4); inked(ctx, PAL.pole, 3.5);
   ctx.beginPath();
-  for (let i = 0; i <= 6; i++) { const yy = -6 - (springLen * i) / 6; ctx.lineTo(i & 1 ? 8 : -8, yy); }
-  ctx.stroke();
-  const top = -6 - springLen;
-  ctx.fillStyle = PAL.pole;
-  ctx.fillRect(-3, top - 100, 6, 100);
-  ctx.fillRect(-22, top - 34, 44, 6); // foot pegs
-  ctx.fillRect(-24, top - 104, 48, 6); // handlebar
-  // body
-  const bodyY = top - 70;
+  for (let i = 0; i <= 6; i++) { const yy = -7 - (springLen * i) / 6; ctx.lineTo(i & 1 ? 9 : -9, yy); }
+  ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.stroke();
+  ctx.strokeStyle = PAL.spring; ctx.lineWidth = 4; ctx.stroke();
+  const top = -7 - springLen;
+  limb(ctx, 0, top, 0, top - 92, 5, PAL.pole);
+  limb(ctx, -20, top - 26, 20, top - 26, 5, PAL.pole);
+  const col = me ? PAL.me : PAL.lead;
+  // legs down to the pegs
+  const bodyY = top - 62;
+  limb(ctx, -12, bodyY + 24, -17, top - 30, 7, col);
+  limb(ctx, 12, bodyY + 24, 17, top - 30, 7, col);
+  // body: a round bean with a helmet
   const sx = 1 + squash - stretch * 0.5, sy = 1 - squash + stretch;
-  const col = me ? PAL.me : PAL.lead, dark = me ? PAL.meDark : PAL.leadDark;
-  // legs to the pegs
-  ctx.strokeStyle = dark; ctx.lineWidth = 9; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-10, bodyY + 18); ctx.lineTo(-16, top - 32); ctx.moveTo(10, bodyY + 18); ctx.lineTo(16, top - 32); ctx.stroke();
   ctx.save(); ctx.translate(0, bodyY); ctx.scale(sx, sy);
-  ctx.fillStyle = dark; oval(ctx, 0, 0, 30, 34); ctx.fill();
-  ctx.fillStyle = col; oval(ctx, -2, -2, 27, 31); ctx.fill();
-  // helmet
-  ctx.fillStyle = me ? PAL.meHelmet : PAL.leadHelmet;
-  ctx.beginPath(); ctx.arc(0, -12, 29, Math.PI * 1.05, Math.PI * 1.95); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(-4, -40, 8, 26);
+  oval(ctx, 0, 0, 36, 40); inked(ctx, col);
+  ctx.beginPath(); ctx.arc(0, -10, 36.5, Math.PI * 1.03, Math.PI * 1.97); ctx.closePath();
+  inked(ctx, me ? PAL.meHelmet : PAL.leadHelmet);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(-5, -45, 10, 32);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'; oval(ctx, -20, -26, 4, 6, -0.5); ctx.fill();
   // face
   if (dizzy > 0.05) {
-    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3;
-    for (let sgn = -1; sgn <= 1; sgn += 2) {
-      ctx.beginPath(); ctx.arc(sgn * 10, 2, 5, beat * 9, beat * 9 + 5); ctx.stroke();
-    }
-    ctx.beginPath(); ctx.arc(0, 18, 6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    for (let sgn = -1; sgn <= 1; sgn += 2) { ctx.beginPath(); ctx.arc(sgn * 12, 6, 5.5, beat * 9, beat * 9 + 5); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(0, 26, 7, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
   } else {
-    eyes(ctx, 0, 0, 10, 6.5, me ? 0.8 : 0.8, blink, J.big && J.u > 0.15 && J.u < 0.85, PAL.ink);
-    ctx.fillStyle = PAL.ink;
-    if (J.big) { oval(ctx, 2, 15, 6, 5 + Math.sin(J.u * Math.PI) * 3); ctx.fill(); }
-    else { ctx.beginPath(); ctx.arc(2, 12, 6, 0.2, Math.PI - 0.2); ctx.lineWidth = 3; ctx.strokeStyle = PAL.ink; ctx.stroke(); }
+    eyes(ctx, 2, 6, 12, 7.5, 0.8, blink, J.big && J.u > 0.15 && J.u < 0.85);
+    if (J.big) { oval(ctx, 4, 22, 6.5, 5 + Math.sin(J.u * Math.PI) * 3); ctx.fillStyle = INK; ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(4, 18, 7, 0.25, Math.PI - 0.25); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke(); }
   }
   ctx.restore();
-  // arms to the handlebar
-  ctx.strokeStyle = dark; ctx.lineWidth = 8;
-  const armUp = J.big ? Math.sin(J.u * Math.PI) * 10 : 0;
-  ctx.beginPath(); ctx.moveTo(-22, bodyY - 4); ctx.lineTo(-20, top - 100 - armUp); ctx.moveTo(22, bodyY - 4); ctx.lineTo(20, top - 100 - armUp); ctx.stroke();
+  // arms up to the handlebar (drawn last so the hands grip the bar)
+  const armUp = J.big ? Math.sin(J.u * Math.PI) * 8 : 0;
+  limb(ctx, -28, bodyY - 2, -22, top - 92 - armUp, 7, col);
+  limb(ctx, 28, bodyY - 2, 22, top - 92 - armUp, 7, col);
+  limb(ctx, -26, top - 94 - armUp, 26, top - 94 - armUp, 5, PAL.pole);
   if (dizzy > 0.05) { // circling stars
-    ctx.fillStyle = '#ffe66b';
-    for (let i = 0; i < 3; i++) { const a = beat * 6 + i * 2.09; circle(ctx, Math.cos(a) * 30, bodyY - 46 + Math.sin(a) * 8, 4); ctx.fill(); }
+    for (let i = 0; i < 3; i++) { const a = beat * 6 + i * 2.09; circle(ctx, Math.cos(a) * 34, bodyY - 56 + Math.sin(a) * 8, 5); inked(ctx, '#ffe66b', 2.5); }
   }
   ctx.restore();
 }

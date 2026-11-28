@@ -2,7 +2,10 @@
 // Everything is preallocated; spawning reuses dead slots, so the render loop never
 // allocates. All coordinates are in the scene's logical space.
 
-import { font } from './gfx.js';
+import { drawLetters } from './lettering.js';
+
+const POP = { fill: '#ffd23f', middle: true, align: 'center', wave: 1.5 };
+const SUB = { fill: '#fff4e0', middle: true, align: 'center', outline: 1.1, shadow: 0.6 };
 
 const MAX_PARTS = 320;
 const MAX_POPS = 12;
@@ -183,8 +186,6 @@ export class FX {
           break;
       }
     }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     for (let i = 0; i < MAX_POPS; i++) {
       const p = this.pops[i];
       if (!p.on) continue;
@@ -192,19 +193,9 @@ export class FX {
       const pop = k < 0.15 ? 0.6 + (k / 0.15) * 0.55 : k < 0.25 ? 1.15 - ((k - 0.15) / 0.1) * 0.15 : 1;
       ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
       const y = p.y - k * 40;
-      ctx.font = font(900, p.size * pop);
-      ctx.lineWidth = 7; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(20,10,40,0.85)';
-      ctx.strokeText(p.text, p.x, y);
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, p.x, y);
-      if (p.sub) {
-        ctx.font = font(800, p.size * 0.48);
-        ctx.lineWidth = 5;
-        ctx.strokeText(p.sub, p.x, y + p.size * 0.72);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(p.sub, p.x, y + p.size * 0.72);
-      }
+      POP.fill = p.color;
+      drawLetters(ctx, p.text, p.x, y, p.size * 0.82 * pop, POP);
+      if (p.sub) drawLetters(ctx, p.sub, p.x, y + p.size * 0.78, p.size * 0.36, SUB);
     }
     ctx.restore();
   }

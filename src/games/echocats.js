@@ -7,7 +7,8 @@
 import { Minigame, REST } from './base.js';
 import { pattern } from '../sequencer.js';
 import { SHAPE_STAR, SHAPE_DOT } from '../fx.js';
-import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, lerp, roundRect, shadow, hash, radial } from '../gfx.js';
+import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, lerp, roundRect, shadow, hash, radial, inked, line, INK, poster } from '../gfx.js';
+import { drawLetters } from '../lettering.js';
 
 const L = (s) => ({ lob: s });
 
@@ -28,7 +29,7 @@ export const CHART = [
 
 const PAL = {
   bgTop: '#1d1240', bgBot: '#5a2a7a', spot: '#ffd9a0', table: '#6b3a2a', tableTop: '#8e5038', cushion: '#e05780',
-  cushion2: '#4db6ac', ginger: '#ff9a3c', gingerDark: '#d9701f', gingerStripe: '#c9601a', tux: '#2b2b38',
+  cushion2: '#4db6ac', ginger: '#ff9a3c', gingerDark: '#d9701f', gingerStripe: '#c9601a', tux: '#555b7d',
   tuxLight: '#ffffff', tuxDark: '#16161f', nose: '#ff8fa3', ink: '#1a1022', yarn: '#ff4d6d', yarnDark: '#c9184a',
   bow: '#ffd23f', window: '#2c1f5e', moon: '#fff3c4',
 };
@@ -38,21 +39,21 @@ const PAW_G = { x: -135, y: 60 }, PAW_ME = { x: 135, y: 60 };
 
 export class EchoCats extends Minigame {
   static meta = {
-    id: 'echocats', title: 'Echo Cats', bpm: 96, hint: 'Swat it back on the "and"!', blurb: 'Off-beat volleys',
+    id: 'echocats', title: 'Echo Cats', bpm: 96, hint: 'Swat it back on the "and"', blurb: 'Off-beat volleys',
     color: '#ff9a3c', mechanic: 'tap',
   };
 
   static comments = {
-    superb: ['Purr-fect syncopation. Ginger is impressed (she will never say so).', 'Smooth as a lounge cat. Those off-beats were silk.'],
-    flawless: 'Not one ball dropped. The yarn has never been so well respected.',
-    ok: ['A few balls bonked you on the head, but the rally lived.', 'Decent volleys. Ginger flicks her tail approvingly.'],
-    tryagain: ['Mostly you got bonked on the head.', 'Listen to Ginger\'s mews: they sit exactly between the beats.'],
+    superb: ['Smooth volleys. Ginger will never say it, but she is impressed.', 'Every swat landed right between the beats.'],
+    flawless: 'Not one ball dropped.',
+    ok: ['A few bonks on the head, but the rally kept going.', 'Ginger flicks her tail. That means good.'],
+    tryagain: ['Mostly you got bonked on the head.', "Listen to Ginger's mews. They sit exactly between the beats."],
     tags: {
-      lob: 'The floaty lobs fooled you. They take a beat and a half: wait for it…',
-      and: 'The "ands" slipped away. Tap your foot on the beat and swat on the lift.',
+      lob: 'The slow lobs fooled you. They hang in the air for a beat and a half.',
+      and: 'The off-beats slipped away. Tap your foot on the beat and swat on the lift.',
     },
     rush: 'You swatted too soon. Let the ball come to you.',
-    drag: 'You were a touch late — swat as the ball arrives, not after.',
+    drag: 'You were a little late. Swat as the ball arrives.',
   };
 
   constructor(env, opts) {
@@ -218,21 +219,23 @@ export class EchoCats extends Minigame {
   }
 
   static drawMascot(ctx, x, y, s, beat, t, bob) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.62, s * 0.62);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     shadow(ctx, 0, 0, 70, 12, 0.25);
     const f = beat - Math.floor(beat);
     drawCat(ctx, 0, 0, true, bob, f > 0.5 ? Math.sin((f - 0.5) * 2 * Math.PI) * 0.8 : 0, 0, -0.3, blinkAt(t, 7), 0, beat);
     ctx.restore();
   }
 
+  /** Stage-card poster: Ginger serves, the yarn ball hangs in the air. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, 0, h, [0, PAL.bgTop, 1, PAL.bgBot]); ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h * 0.5); ctx.scale(h / 520, h / 520);
-    drawLounge(ctx, 480, 260, 0, radial(ctx, 0, 0, 230, 'rgba(255,217,160,0.32)', 'rgba(255,217,160,0)'));
-    drawCat(ctx, G_X, SEAT_Y, false, 0, 1, 0, 1, 0, 0, 0);
-    drawCat(ctx, ME_X, SEAT_Y, true, 0, -0.5, 0, -0.6, 0, 0, 0);
-    drawYarn(ctx, 0, -50, 0);
+    poster(ctx, w, h, '#5a2a7a', '#7a3a9a', '#ffd9a0');
+    ctx.fillStyle = PAL.table; ctx.fillRect(0, h * 0.82, w, h * 0.18);
+    ctx.fillStyle = INK; ctx.fillRect(0, h * 0.82 - 2, w, 4);
+    ctx.translate(w / 2, h * 0.84); ctx.scale(h / 290, h / 290);
+    drawCat(ctx, -150, 0, false, 0, 1, 0.8, 1, 0, 0, 0);
+    drawCat(ctx, 150, 0, true, 0, -0.5, 0, -0.6, 0, 0, 0);
+    drawYarn(ctx, 0, -190, 0.3);
     ctx.restore();
   }
 }
@@ -240,59 +243,68 @@ export class EchoCats extends Minigame {
 // ─── Drawing ─────────────────────────────────────────────────────────────────────
 function drawLounge(ctx, hw, hh, beat, spot) {
   // round window with the moon
-  ctx.fillStyle = PAL.window; circle(ctx, 0, -200, 92); ctx.fill();
-  ctx.fillStyle = PAL.moon; circle(ctx, 26, -222, 30); ctx.fill();
-  ctx.fillStyle = PAL.window; circle(ctx, 40, -230, 26); ctx.fill();
-  ctx.strokeStyle = '#3b2a74'; ctx.lineWidth = 10; circle(ctx, 0, -200, 92); ctx.stroke();
+  circle(ctx, 0, -200, 92); ctx.fillStyle = PAL.window; ctx.fill();
   ctx.fillStyle = '#fff8ec';
-  for (let i = 0; i < 7; i++) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(beat + i); circle(ctx, -60 + hash(i) * 110, -260 + hash(i + 3) * 110, 1.8); ctx.fill(); }
+  for (let i = 0; i < 7; i++) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(beat + i); circle(ctx, -60 + hash(i) * 110, -260 + hash(i + 3) * 110, 2); ctx.fill(); }
   ctx.globalAlpha = 1;
-  // hanging string lights
-  for (let i = -10; i <= 10; i++) {
-    const x = i * 44;
-    if (x < -hw || x > hw) continue;
-    const y = -hh + 30 + Math.abs(Math.sin(i * 0.5)) * 14;
-    ctx.globalAlpha = ((i + Math.floor(beat)) % 3 === 0) ? 1 : 0.45;
-    ctx.fillStyle = i % 2 ? '#ffd23f' : '#ff8fa3';
-    circle(ctx, x, y, 5); ctx.fill();
+  ctx.beginPath(); ctx.arc(26, -222, 30, 0, 6.2832); ctx.arc(40, -230, 26, 0, 6.2832, true);
+  ctx.fillStyle = PAL.moon; ctx.fill('evenodd');
+  circle(ctx, 0, -200, 92); ctx.strokeStyle = INK; ctx.lineWidth = 18; ctx.stroke();
+  ctx.strokeStyle = '#8e5038'; ctx.lineWidth = 10; ctx.stroke();
+  ctx.fillStyle = INK; ctx.fillRect(-3, -292, 6, 184); ctx.fillRect(-92, -203, 184, 6);
+  // a string of party lights on a wire, blinking along with the bar
+  ctx.beginPath(); ctx.moveTo(-hw - 10, -hh + 26);
+  for (let x = -hw; x <= hw + 60; x += 88) ctx.quadraticCurveTo(x + 44, -hh + 52, x + 88, -hh + 26);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  for (let i = -12; i <= 12; i++) {
+    const x = i * 44 + 22;
+    if (x < -hw - 20 || x > hw + 20) continue;
+    const ph = ((x + hw + 10) % 88) / 88;
+    const y = -hh + 26 + 4 * ph * (1 - ph) * 26 + 6;
+    const on = ((i + Math.floor(beat) + 100) % 3) === 0;
+    roundRect(ctx, x - 4, y - 4, 8, 7, 2); inked(ctx, '#3b2a74', 2);
+    oval(ctx, x, y + 11, 6.5, 9); inked(ctx, on ? (i & 1 ? '#ffd23f' : '#ff8fa3') : '#6b4f8f', 2.5);
   }
-  ctx.globalAlpha = 1;
   // spotlight pool
   ctx.save(); ctx.translate(0, SEAT_Y - 20); ctx.scale(1.7, 0.5);
   ctx.fillStyle = spot; circle(ctx, 0, 0, 230); ctx.fill();
   ctx.restore();
   // table + cushions
-  ctx.fillStyle = PAL.tableTop; roundRect(ctx, -hw - 20, SEAT_Y + 6, hw * 2 + 40, 26, 10); ctx.fill();
   ctx.fillStyle = PAL.table; ctx.fillRect(-hw, SEAT_Y + 30, hw * 2, hh);
-  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.fillStyle = 'rgba(42,22,54,0.2)';
   for (let x = -hw - ((hw + 1000) % 90); x < hw; x += 90) ctx.fillRect(x, SEAT_Y + 40, 3, hh);
-  for (let s = -1; s <= 1; s += 2) {
-    ctx.fillStyle = s < 0 ? PAL.cushion : PAL.cushion2;
-    oval(ctx, s * 200, SEAT_Y + 4, 92, 20); ctx.fill();
-  }
+  roundRect(ctx, -hw - 20, SEAT_Y + 6, hw * 2 + 40, 26, 10); inked(ctx, PAL.tableTop, 4.5);
+  for (let s = -1; s <= 1; s += 2) { oval(ctx, s * 200, SEAT_Y + 4, 92, 20); inked(ctx, s < 0 ? PAL.cushion : PAL.cushion2, 4); }
 }
 
 function drawYarn(ctx, x, y, beat) {
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.fillStyle = 'rgba(42,22,54,0.22)';
   oval(ctx, x, SEAT_Y + 2, 16, 4); ctx.fill();
-  ctx.fillStyle = PAL.yarnDark; circle(ctx, x, y, 16); ctx.fill();
-  ctx.fillStyle = PAL.yarn; circle(ctx, x - 1, y - 1, 14); ctx.fill();
-  ctx.strokeStyle = PAL.yarnDark; ctx.lineWidth = 2;
+  circle(ctx, x, y, 16); inked(ctx, PAL.yarn, 3.5);
+  ctx.strokeStyle = PAL.yarnDark; ctx.lineWidth = 2.5;
   const r = beat * 4;
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x, y, 9 - i * 3, r + i, r + i + 2.4); ctx.stroke(); }
-  ctx.beginPath(); ctx.moveTo(x + 12, y + 6); ctx.quadraticCurveTo(x + 24, y + 18, x + 18, y + 26); ctx.stroke();
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x, y, 10 - i * 3, r + i, r + i + 2.4); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(x + 13, y + 7); ctx.quadraticCurveTo(x + 24, y + 18, x + 18, y + 26); line(ctx, 2.5);
 }
 
 function drawMewBubble(ctx, x, y, k) {
   ctx.globalAlpha = clamp(k * 1.6, 0, 1);
-  ctx.fillStyle = '#fff8ec';
-  roundRect(ctx, x - 44, y - 24, 88, 44, 20); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x - 24, y + 16); ctx.lineTo(x - 38, y + 36); ctx.lineTo(x - 8, y + 18); ctx.fill();
-  ctx.fillStyle = PAL.ink;
-  ctx.font = '900 24px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('mew!', x, y - 1);
+  ctx.beginPath();
+  roundRect(ctx, x - 48, y - 26, 96, 48, 22);
+  ctx.fillStyle = '#fff4e0'; ctx.fill(); line(ctx, 3.5);
+  ctx.beginPath(); ctx.moveTo(x - 26, y + 20); ctx.lineTo(x - 40, y + 40); ctx.lineTo(x - 8, y + 21);
+  ctx.fillStyle = '#fff4e0'; ctx.fill(); line(ctx, 3.5);
+  ctx.fillRect(x - 24, y + 17, 15, 5);
+  drawLetters(ctx, 'MEW!', x, y - 2, 20, MEW);
   ctx.globalAlpha = 1;
+}
+const MEW = { fill: '#ff9a3c', middle: true, align: 'center', outline: 1.1, shadow: 0.6, wave: 1.5 };
+
+/** Outlined fat stroke (for tails and legs). */
+function fat(ctx, w, color) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK; ctx.lineWidth = w + 8; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
 }
 
 /**
@@ -301,74 +313,71 @@ function drawMewBubble(ctx, x, y, k) {
  */
 function drawCat(ctx, x, y, me, bob, paw, mouth, look, blink, bonk, beat) {
   const face = me ? -1 : 1; // which way the cat faces (towards the centre)
-  const body = me ? PAL.tux : PAL.ginger, dark = me ? PAL.tuxDark : PAL.gingerDark;
+  const body = me ? PAL.tux : PAL.ginger;
   const sq = bob * 0.05;
   ctx.save(); ctx.translate(x, y); ctx.scale(1 + sq, 1 - sq);
   // tail, swishing on the beat
   const sw = Math.sin(beat * Math.PI) * 0.5;
-  ctx.strokeStyle = dark; ctx.lineWidth = 16; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-face * 50, -10);
-  ctx.quadraticCurveTo(-face * (110 + sw * 20), -30, -face * (90 + sw * 40), -110 - sw * 20); ctx.stroke();
+  ctx.quadraticCurveTo(-face * (110 + sw * 20), -30, -face * (90 + sw * 40), -110 - sw * 20);
+  fat(ctx, 16, body);
   // body
-  ctx.fillStyle = dark; oval(ctx, 0, -60, 70, 66); ctx.fill();
-  ctx.fillStyle = body; oval(ctx, face * 3, -62, 64, 62); ctx.fill();
-  if (me) { ctx.fillStyle = PAL.tuxLight; oval(ctx, face * 14, -48, 32, 44); ctx.fill(); }
+  oval(ctx, 0, -60, 68, 64); inked(ctx, body);
+  if (me) { ctx.fillStyle = PAL.tuxLight; oval(ctx, face * 14, -48, 32, 42); ctx.fill(); }
   else {
-    ctx.strokeStyle = PAL.gingerStripe; ctx.lineWidth = 7;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, -60, 40 + i * 8, Math.PI * 1.05 + i * 0.1, Math.PI * 1.35 + i * 0.1); ctx.stroke(); }
+    ctx.strokeStyle = PAL.gingerStripe; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, -60, 38 + i * 8, Math.PI * 1.05 + i * 0.1, Math.PI * 1.35 + i * 0.1); ctx.stroke(); }
   }
   // back paw
-  ctx.fillStyle = me ? PAL.tuxLight : PAL.gingerDark;
-  oval(ctx, face * 34, -4, 22, 10); ctx.fill();
+  oval(ctx, face * 34, -4, 22, 10); inked(ctx, me ? PAL.tuxLight : PAL.gingerDark, 3.5);
   // head
   const hx = face * 18 + (bonk > 0 ? Math.sin(beat * 30) * 4 * bonk : 0), hy = -150;
-  ctx.fillStyle = dark;
   for (let s = -1; s <= 1; s += 2) { // ears
-    ctx.beginPath(); ctx.moveTo(hx + s * 44, hy - 18); ctx.lineTo(hx + s * 34, hy - 72); ctx.lineTo(hx + s * 6, hy - 40); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx + s * 44, hy - 14); ctx.lineTo(hx + s * 34, hy - 72); ctx.lineTo(hx + s * 4, hy - 38); ctx.closePath();
+    inked(ctx, body, 4);
+    ctx.beginPath(); ctx.moveTo(hx + s * 34, hy - 28); ctx.lineTo(hx + s * 31, hy - 58); ctx.lineTo(hx + s * 14, hy - 38); ctx.closePath();
+    ctx.fillStyle = PAL.nose; ctx.fill();
   }
-  ctx.fillStyle = PAL.nose;
-  for (let s = -1; s <= 1; s += 2) { ctx.beginPath(); ctx.moveTo(hx + s * 36, hy - 26); ctx.lineTo(hx + s * 32, hy - 58); ctx.lineTo(hx + s * 14, hy - 38); ctx.closePath(); ctx.fill(); }
-  ctx.fillStyle = body; oval(ctx, hx, hy, 54, 46); ctx.fill();
-  if (me) { ctx.fillStyle = PAL.tuxLight; oval(ctx, hx, hy + 16, 30, 24); ctx.fill(); }
+  oval(ctx, hx, hy, 54, 46); inked(ctx, body);
+  if (me) { ctx.fillStyle = PAL.tuxLight; oval(ctx, hx, hy + 8, 36, 30); ctx.fill(); }
+  else { ctx.fillStyle = '#ffd9b0'; oval(ctx, hx, hy + 18, 26, 18); ctx.fill(); }
   // face
   if (bonk > 0.05) {
-    ctx.strokeStyle = me ? '#ffffff' : PAL.ink; ctx.lineWidth = 3.5;
+    ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
     for (let s = -1; s <= 1; s += 2) {
       ctx.beginPath(); ctx.moveTo(hx + s * 18 - 6, hy - 6); ctx.lineTo(hx + s * 18 + 6, hy + 2); ctx.moveTo(hx + s * 18 + 6, hy - 6); ctx.lineTo(hx + s * 18 - 6, hy + 2); ctx.stroke();
     }
   } else {
-    eyes(ctx, hx + face * 2, hy - 4, 19, 9, look * face * -1, blink, mouth > 0.5 && me, me ? '#1a1022' : PAL.ink);
+    eyes(ctx, hx + face * 2, hy - 2, 19, 8.5, look * face * -1, blink, mouth > 0.5 && me);
   }
-  ctx.fillStyle = PAL.nose;
-  ctx.beginPath(); ctx.moveTo(hx - 5, hy + 10); ctx.lineTo(hx + 5, hy + 10); ctx.lineTo(hx, hy + 15); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = me ? '#888' : PAL.ink; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(hx - 6, hy + 10); ctx.lineTo(hx + 6, hy + 10); ctx.lineTo(hx, hy + 16); ctx.closePath();
+  inked(ctx, PAL.nose, 2);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
   if (mouth > 0.05 && !me) {
-    ctx.fillStyle = PAL.ink; oval(ctx, hx, hy + 24, 7, 4 + mouth * 8); ctx.fill();
+    ctx.fillStyle = INK; oval(ctx, hx, hy + 25, 7, 4 + mouth * 8); ctx.fill();
   } else {
-    ctx.beginPath(); ctx.arc(hx - 5, hy + 16, 5, 0.1, Math.PI - 0.3); ctx.arc(hx + 5, hy + 16, 5, 0.3, Math.PI - 0.1); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx - 5, hy + 17, 5, 0.1, Math.PI - 0.3); ctx.arc(hx + 5, hy + 17, 5, 0.3, Math.PI - 0.1); ctx.stroke();
   }
   // whiskers
-  ctx.strokeStyle = me ? '#d8d8e8' : '#7a3d10'; ctx.lineWidth = 1.6;
-  for (let s = -1; s <= 1; s += 2) for (let k = -1; k <= 1; k++) {
-    ctx.beginPath(); ctx.moveTo(hx + s * 22, hy + 12 + k * 4); ctx.lineTo(hx + s * 52, hy + 8 + k * 9); ctx.stroke();
+  ctx.lineWidth = 2;
+  for (let s = -1; s <= 1; s += 2) for (let k = -1; k <= 1; k += 2) {
+    ctx.beginPath(); ctx.moveTo(hx + s * 30, hy + 14 + k * 3); ctx.lineTo(hx + s * 62, hy + 10 + k * 8); ctx.stroke();
   }
   if (me) { // bow tie
-    ctx.fillStyle = PAL.bow;
-    ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx - 18, hy + 34); ctx.lineTo(hx - 18, hy + 54); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx + 18, hy + 34); ctx.lineTo(hx + 18, hy + 54); ctx.closePath(); ctx.fill();
-    circle(ctx, hx, hy + 44, 5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx - 20, hy + 33); ctx.lineTo(hx - 20, hy + 55); ctx.closePath(); inked(ctx, PAL.bow, 3);
+    ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx + 20, hy + 33); ctx.lineTo(hx + 20, hy + 55); ctx.closePath(); inked(ctx, PAL.bow, 3);
+    circle(ctx, hx, hy + 44, 6); inked(ctx, PAL.bow, 3);
   }
   // front paw (the swatting one), pivoting at the shoulder
   const ang = paw >= 0 ? -0.2 - paw * 1.0 : -0.2 - paw * 2.4;
-  ctx.save(); ctx.translate(face * 30, -86); ctx.rotate(face * -ang - (me ? 0 : 0));
-  ctx.strokeStyle = body; ctx.lineWidth = 20; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(face * 62, 36); ctx.stroke();
-  ctx.fillStyle = me ? PAL.tuxLight : PAL.gingerDark; circle(ctx, face * 66, 38, 13); ctx.fill();
+  ctx.save(); ctx.translate(face * 30, -86); ctx.rotate(face * -ang);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(face * 62, 36);
+  fat(ctx, 20, body);
+  circle(ctx, face * 66, 38, 13); inked(ctx, me ? PAL.tuxLight : PAL.gingerDark, 3.5);
   ctx.fillStyle = PAL.nose; circle(ctx, face * 70, 40, 4); ctx.fill();
   ctx.restore();
   if (bonk > 0.05) {
-    ctx.fillStyle = '#ffe66b';
-    for (let i = 0; i < 3; i++) { const a = beat * 6 + i * 2.09; circle(ctx, hx + Math.cos(a) * 40, hy - 60 + Math.sin(a) * 9, 5); ctx.fill(); }
+    for (let i = 0; i < 3; i++) { const a = beat * 6 + i * 2.09; circle(ctx, hx + Math.cos(a) * 40, hy - 60 + Math.sin(a) * 9, 5); inked(ctx, '#ffe66b', 2.5); }
   }
   ctx.restore();
 }

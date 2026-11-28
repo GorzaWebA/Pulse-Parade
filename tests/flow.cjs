@@ -40,7 +40,7 @@ const { serve } = require('./serve.cjs');
     await page.waitForTimeout(300);
     locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
     check(!locked[0] && !locked[1] && locked[2], 'OK on stage 1 unlocks stage 2 only');
-    const medal = await page.$eval('.card .medal', (m) => m.className).catch(() => '');
+    const medal = await page.$eval('.card .medal', (m) => m.getAttribute('class')).catch(() => '');
     check(medal.includes('silver'), `stage 1 card shows a silver (OK) medal (${medal})`);
     await page.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('pulseparade.v1'));

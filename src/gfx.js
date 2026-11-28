@@ -1,6 +1,11 @@
 // Pulse Parade — small, allocation-free drawing and animation helpers shared by scenes.
 
+import { INK } from './lettering.js';
+
+export { INK };
 export const TAU = Math.PI * 2;
+/** Standard outline width (logical units) for characters and props. */
+export const LINE = 4.5;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, k) => a + (b - a) * k;
 export const frac = (x) => x - Math.floor(x);
@@ -67,7 +72,7 @@ export function oval(ctx, x, y, rx, ry, rot = 0) { ctx.beginPath(); ctx.ellipse(
 
 export function shadow(ctx, x, y, rx, ry, alpha = 0.22) {
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = '#000';
+  ctx.fillStyle = INK;
   oval(ctx, x, y, rx, ry);
   ctx.fill();
   ctx.globalAlpha = 1;
@@ -88,25 +93,56 @@ export function blobPath(ctx, x, y, w, h) {
  * A pair of cartoon eyes. blink 0..1 (1 = closed), happy draws ^ ^ arcs.
  * look: pupil offset −1..1 horizontally.
  */
-export function eyes(ctx, x, y, gap, r, look, blink, happy, ink = '#1d1630') {
+export function eyes(ctx, x, y, gap, r, look, blink, happy, ink = INK) {
+  // The whole cast shares these "bean" eyes: solid ink ovals with one white glint.
   if (happy) {
-    ctx.strokeStyle = ink; ctx.lineWidth = r * 0.55; ctx.lineCap = 'round';
+    ctx.strokeStyle = ink; ctx.lineWidth = r * 0.62; ctx.lineCap = 'round';
     for (let s = -1; s <= 1; s += 2) {
-      ctx.beginPath(); ctx.arc(x + s * gap, y + r * 0.35, r * 0.85, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + s * gap, y + r * 0.45, r * 0.8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
     }
     return;
   }
-  const ry = r * (1 - clamp(blink, 0, 1) * 0.9);
+  const ry = r * 1.18 * (1 - clamp(blink, 0, 1) * 0.86);
+  const lx = look * r * 0.32;
   for (let s = -1; s <= 1; s += 2) {
-    ctx.fillStyle = '#ffffff';
-    oval(ctx, x + s * gap, y, r, ry); ctx.fill();
     ctx.fillStyle = ink;
-    oval(ctx, x + s * gap + look * r * 0.35, y + ry * 0.1, r * 0.58, ry * 0.62); ctx.fill();
-    if (ry > r * 0.4) {
+    oval(ctx, x + s * gap + lx, y, r * 0.74, ry); ctx.fill();
+    if (ry > r * 0.5) {
       ctx.fillStyle = '#ffffff';
-      circle(ctx, x + s * gap + look * r * 0.35 - r * 0.2, y - ry * 0.25, r * 0.2); ctx.fill();
+      circle(ctx, x + s * gap + lx - r * 0.24, y - ry * 0.4, r * 0.27); ctx.fill();
     }
   }
+}
+
+/** Ink outline for the current path — every character and key prop gets one. */
+export function line(ctx, w = LINE) {
+  ctx.strokeStyle = INK; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.stroke();
+}
+
+/** Fill the current path flat and outline it in ink. */
+export function inked(ctx, color, w = LINE) {
+  ctx.fillStyle = color; ctx.fill();
+  line(ctx, w);
+}
+
+/**
+ * Card poster background shared by every stage: a flat field, a bold diagonal band,
+ * and a halftone dot pattern. Same template, each stage's own two colours.
+ */
+export function poster(ctx, w, h, base, band, dots) {
+  ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = band;
+  ctx.beginPath(); ctx.moveTo(w * 0.18, h); ctx.lineTo(w * 0.62, 0); ctx.lineTo(w * 1.02, 0); ctx.lineTo(w * 0.58, h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = dots; ctx.globalAlpha = 0.35;
+  const step = h / 12;
+  for (let y = step / 2; y < h; y += step) {
+    for (let x = (y / step) % 2 ? step / 2 : 0; x < w; x += step) {
+      const k = x / w;
+      circle(ctx, x, y, step * 0.16 * (0.4 + k)); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Blink signal: mostly 0, briefly 1, deterministic per character seed. */

@@ -7,7 +7,8 @@
 import { Minigame, REST } from './base.js';
 import { pattern } from '../sequencer.js';
 import { SHAPE_CONFETTI, SHAPE_SPARK, SHAPE_DOT } from '../fx.js';
-import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, lerp, roundRect, shadow, hash, easeOut, TAU } from '../gfx.js';
+import { action, pulse, eyes, blinkAt, oval, circle, clamp, lerp, roundRect, hash, easeOut, TAU, inked, line, INK, poster } from '../gfx.js';
+import { drawLetters } from '../lettering.js';
 
 // ─── Chart: [press beat, release beat] pairs within the bar ────────────────────────
 export const CHART = [
@@ -26,34 +27,34 @@ export const CHART = [
 ];
 
 const PAL = {
-  bgTop: '#090a24', bgBot: '#2b1458', star: '#ffffff', neon: '#ff4fd8', neon2: '#3ef3ff', floor: '#1b1640',
-  floorLine: '#3b2f7a', chair: '#c9d3e6', chairDark: '#7d88a6', seat: '#ff4f6d', bot: '#3ec9c0', botDark: '#23877f',
-  chrome: '#dfe7f5', visor: '#14122e', eye: '#7dfff2', flame: '#ffb13b', flame2: '#ff5f3b', razor: '#ffd23f',
-  drone: '#ff9a3c', droneDark: '#c96a1a', ink: '#1a1022', planet: '#8c5cff', ring: '#ffd23f',
+  wall: '#2c4a8a', wainscot: '#223a70', tileA: '#f3dfbd', tileB: '#2a3f73', space: '#0d1238', star: '#ffffff',
+  moon: '#fff1c9', chrome: '#dfe7f5', chair: '#e9eef8', seat: '#ff4f6d', bot: '#3ec9c0', visor: '#1c2147',
+  eye: '#7dfff2', flame: '#ffd23f', flame2: '#ff7a3d', razor: '#ffd23f', drone: '#ff9a3c', neon2: '#3ef3ff',
+  pole: '#ff4f6d', lamp: '#ffd23f',
 };
 const HAIR = ['#ff5fa2', '#3ee0b5', '#ffd23f', '#8c5cff', '#5cc8ff', '#ff8c42'];
-const SKIN = ['#9be07a', '#b9a6ff', '#7fd6ff', '#ffb37a', '#f7a8d8', '#c3e86b'];
+const SKIN = ['#9be07a', '#c9b8ff', '#ffcf9f', '#ffb37a', '#f7a8d8', '#c3e86b'];
 
-const CUST_X = -70, CUST_Y = 150, BOT_X = 170, BOT_Y = 0, DRONE_X = -250, DRONE_Y = -170;
+const CUST_X = -70, CUST_Y = 150, BOT_X = 170, BOT_Y = 0, DRONE_X = -235, DRONE_Y = -180;
 
 export class RocketBarber extends Minigame {
   static meta = {
-    id: 'barber', title: 'Rocket Barber', bpm: 104, hint: 'Hold… and release to snip!', blurb: 'Hold & release',
+    id: 'barber', title: 'Rocket Barber', bpm: 104, hint: 'Hold, then let go to snip', blurb: 'Hold & release',
     color: '#3ef3ff', mechanic: 'hold',
   };
 
   static comments = {
-    superb: ['Galaxy-class haircuts. Customers are queueing from three moons away.', 'Snip-snap precision. Five stars, intergalactically.'],
-    flawless: 'Every press, every release, spot on. The razor hums your name.',
-    ok: ['Some uneven fringes, but nobody asked for a refund.', 'Decent trims! A couple of aliens left looking surprised.'],
-    tryagain: ['Several customers left with half a haircut.', 'Watch the drone: when it starts whirring, press; when it snips, let go.'],
+    superb: ['Sharp cuts. The waiting room is full.', 'Every snip landed right on the beat.'],
+    flawless: 'Every press and every release on time.',
+    ok: ['Some uneven fringes, but nobody asked for a refund.', 'Decent trims. A couple of customers look surprised.'],
+    tryagain: ['A few customers left with half a haircut.', 'Watch the drone. Press when it starts whirring, let go when it snips.'],
     tags: {
-      release: 'Your releases wandered. Let go exactly when the ring is full.',
-      press: 'Your presses were off. Start holding right when the drone starts whirring.',
-      offbeat: 'The off-beat holds tripped you. Some start or end on the "and".',
+      release: 'Your let-gos wandered. Release when the ring fills up.',
+      press: 'Your presses were off. Start holding when the drone starts whirring.',
+      offbeat: 'The off-beat holds got you. Some start or end between the beats.',
     },
-    rush: 'You were jumping the gun. Wait for the beat.',
-    drag: 'You were a little late. Lean into the beat.',
+    rush: 'You let go too early. Wait for the ring to fill.',
+    drag: 'You held on too long. Let go right on the beat.',
   };
 
   constructor(env, opts) {
@@ -175,9 +176,6 @@ export class RocketBarber extends Minigame {
   // ─── Rendering ───────────────────────────────────────────────────────────────
   render(ctx, t, beat, view) {
     const hw = view.halfW, hh = view.halfH;
-    if (this.gradH !== hh) { this.grad = vgrad(ctx, -hh, CUST_Y + 40, [0, PAL.bgTop, 1, PAL.bgBot]); this.gradH = hh; }
-    ctx.fillStyle = this.grad;
-    ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
     drawSalon(ctx, hw, hh, beat, t);
 
     // customer for the current phrase (slides in from the left, out to the right)
@@ -220,24 +218,27 @@ export class RocketBarber extends Minigame {
   }
 
   static drawMascot(ctx, x, y, s, beat, t) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.62, s * 0.62);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.82, s * 0.82);
     const f = beat - Math.floor(beat);
-    drawBarber(ctx, 0, -150 + Math.sin(beat * Math.PI) * 6, f < 0.6, f < 0.6 ? f / 0.6 : 0, f >= 0.6 ? 1 - (f - 0.6) / 0.4 : 0, 0, false, blinkAt(t, 8), beat, t);
+    drawBarber(ctx, 0, -108 + Math.sin(beat * Math.PI) * 6, f < 0.6, f < 0.6 ? f / 0.6 : 0, f >= 0.6 ? 1 - (f - 0.6) / 0.4 : 0, 0, false, blinkAt(t, 8), beat, t, false);
     ctx.restore();
   }
 
+  /** Stage-card poster: a fresh customer, the razor winding up. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, 0, h, [0, PAL.bgTop, 1, PAL.bgBot]); ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h * 0.6); ctx.scale(h / 560, h / 560);
-    drawSalon(ctx, 520, 340, 0, 0);
+    poster(ctx, w, h, '#2c4a8a', '#3a5ca3', '#3ef3ff');
+    ctx.translate(w / 2, h * 0.5); ctx.scale(h / 330, h / 330);
+    for (let i = -6; i < 6; i++) { ctx.fillStyle = (i & 1) ? PAL.tileA : PAL.tileB; ctx.fillRect(i * 50, 110, 50, 60); }
+    ctx.fillStyle = INK; ctx.fillRect(-300, 108, 600, 4);
     const cust = { tufts: 4, hair: HAIR[0], skin: SKIN[2], seed: 1, cut: 0 };
-    drawCustomer(ctx, CUST_X, CUST_Y, cust, [], 0, 0, 0);
-    drawDrone(ctx, DRONE_X, DRONE_Y, 0.6, 0, 0);
-    drawBarber(ctx, BOT_X, BOT_Y, true, 0.7, 0, 0, false, 0, 0, 0);
+    drawCustomer(ctx, -90, 110, cust, NONE, 0, 0, 0);
+    drawBarber(ctx, 130, -40, true, 0.75, 0, 0, false, 0, 0, 0);
     ctx.restore();
   }
 }
+
+const NONE = [];
 
 function snip(a, t, vol, pan) {
   a.noise(t, 0.025, 0.45 * vol, 'highpass', 6000, 1, 'sfx', pan);
@@ -246,81 +247,89 @@ function snip(a, t, vol, pan) {
 }
 
 // ─── Drawing ─────────────────────────────────────────────────────────────────────
+function fat(ctx, w, color) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK; ctx.lineWidth = w + 8; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+}
+
+/** A barbershop on a space station: checker floor, porthole, barber pole, lamp. */
 function drawSalon(ctx, hw, hh, beat, t) {
-  // stars
+  ctx.fillStyle = PAL.wall; ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+  ctx.fillStyle = PAL.wainscot; ctx.fillRect(-hw, 40, hw * 2, CUST_Y);
+  ctx.fillStyle = INK; ctx.fillRect(-hw, 36, hw * 2, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let x = -hw - ((hw + 1000) % 70); x < hw; x += 70) ctx.fillRect(x, 44, 4, CUST_Y);
+  // porthole with stars and a little cratered moon drifting by
+  const px = 110, py = -170, pr = 76;
+  circle(ctx, px, py, pr); ctx.fillStyle = PAL.space; ctx.fill();
+  ctx.save(); circle(ctx, px, py, pr); ctx.clip();
   ctx.fillStyle = PAL.star;
-  for (let i = 0; i < 70; i++) {
-    const x = (hash(i) * 2 - 1) * hw, y = -hh + hash(i + 70) * (hh + CUST_Y - 60);
-    ctx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(t * (0.5 + hash(i + 3)) + i));
-    ctx.fillRect(x, y, 2, 2);
+  for (let i = 0; i < 24; i++) {
+    ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.6 + hash(i + 3)) + i));
+    ctx.fillRect(px - pr + hash(i) * pr * 2, py - pr + hash(i + 40) * pr * 2, 2.5, 2.5);
   }
   ctx.globalAlpha = 1;
-  // planet through the big window
-  ctx.fillStyle = PAL.planet; circle(ctx, 60, -190, 56); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; circle(ctx, 40, -206, 30); ctx.fill();
-  ctx.strokeStyle = PAL.ring; ctx.lineWidth = 6; ctx.globalAlpha = 0.8;
-  ctx.beginPath(); ctx.ellipse(60, -190, 96, 20, -0.3, 0, TAU); ctx.stroke();
-  ctx.globalAlpha = 1;
-  // neon sign, flickering on the beat
-  const on = 0.55 + 0.45 * pulse(beat, 5);
-  ctx.save(); ctx.translate(-110, -262);
-  ctx.globalAlpha = on;
-  ctx.strokeStyle = PAL.neon; ctx.lineWidth = 4;
-  roundRect(ctx, -90, -24, 180, 48, 12); ctx.stroke();
-  ctx.fillStyle = PAL.neon;
-  ctx.font = '900 26px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('BARBER', 0, 2);
+  const mx = px - 30 + ((t * 4) % 160) - 40;
+  circle(ctx, mx, py + 10, 22); inked(ctx, PAL.moon, 3.5);
+  ctx.fillStyle = 'rgba(42,22,54,0.18)'; circle(ctx, mx - 7, py + 4, 5); ctx.fill(); circle(ctx, mx + 8, py + 16, 4); ctx.fill();
   ctx.restore();
-  // barber pole with spinning stripes
-  const px = Math.min(hw - 40, 330);
-  ctx.save(); ctx.translate(px, -40);
-  ctx.fillStyle = PAL.chrome; roundRect(ctx, -18, -110, 36, 14, 6); ctx.fill(); roundRect(ctx, -18, 96, 36, 14, 6); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(-14, -96, 28, 192);
-  ctx.beginPath(); ctx.rect(-14, -96, 28, 192); ctx.clip();
-  ctx.fillStyle = '#ff4f6d';
+  circle(ctx, px, py, pr + 6); ctx.strokeStyle = INK; ctx.lineWidth = 22; ctx.stroke();
+  ctx.strokeStyle = PAL.chrome; ctx.lineWidth = 13; ctx.stroke();
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832; circle(ctx, px + Math.cos(a) * (pr + 6), py + Math.sin(a) * (pr + 6), 3); ctx.fillStyle = INK; ctx.fill(); }
+  // hanging lamp over the chair, swinging gently on the beat
+  ctx.save(); ctx.translate(CUST_X, -hh); ctx.rotate(Math.sin(beat * Math.PI * 0.5) * 0.05);
+  const len = Math.max(20, hh - 230); // the lamp always hangs at y = -230, just above the tallest hairdo
+  ctx.fillStyle = INK; ctx.fillRect(-1.5, 0, 3, len);
+  ctx.globalAlpha = 0.18 + 0.12 * pulse(beat, 4); ctx.fillStyle = PAL.lamp;
+  ctx.beginPath(); ctx.moveTo(-24, len + 20); ctx.lineTo(24, len + 20); ctx.lineTo(120, len + 330); ctx.lineTo(-120, len + 330); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.moveTo(-26, len + 22); ctx.quadraticCurveTo(0, len - 8, 26, len + 22); ctx.closePath(); inked(ctx, PAL.seat, 3.5);
+  circle(ctx, 0, len + 24, 7); inked(ctx, PAL.lamp, 3);
+  ctx.restore();
+  // the barber pole
+  const bx = -Math.min(hw - 40, 320), by = -40;
+  ctx.save(); ctx.translate(bx, by);
+  roundRect(ctx, -16, -98, 32, 196, 12); ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.save(); roundRect(ctx, -16, -98, 32, 196, 12); ctx.clip();
+  ctx.fillStyle = PAL.pole;
   const off = (beat * 30) % 40;
-  for (let y = -140; y < 140; y += 40) {
-    ctx.beginPath(); ctx.moveTo(-14, y + off); ctx.lineTo(14, y + off - 20); ctx.lineTo(14, y + off - 8); ctx.lineTo(-14, y + off + 12); ctx.closePath(); ctx.fill();
+  for (let y = -150; y < 150; y += 40) {
+    ctx.beginPath(); ctx.moveTo(-16, y + off); ctx.lineTo(16, y + off - 22); ctx.lineTo(16, y + off - 9); ctx.lineTo(-16, y + off + 13); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  // floor
-  ctx.fillStyle = PAL.floor; ctx.fillRect(-hw, CUST_Y + 40, hw * 2, hh);
-  ctx.strokeStyle = PAL.floorLine; ctx.lineWidth = 2;
-  for (let i = -12; i <= 12; i++) { ctx.beginPath(); ctx.moveTo(i * 40, CUST_Y + 40); ctx.lineTo(i * 140, hh); ctx.stroke(); }
-  for (let y = CUST_Y + 60; y < hh; y += 30 + (y - CUST_Y) * 0.2) { ctx.beginPath(); ctx.moveTo(-hw, y); ctx.lineTo(hw, y); ctx.stroke(); }
+  roundRect(ctx, -16, -98, 32, 196, 12); line(ctx, 4);
+  roundRect(ctx, -22, -112, 44, 18, 7); inked(ctx, PAL.chrome, 3.5);
+  roundRect(ctx, -22, 94, 44, 18, 7); inked(ctx, PAL.chrome, 3.5);
+  ctx.restore();
+  // checkerboard floor
+  const fy = CUST_Y + 40;
+  for (let row = 0; fy + row * 46 < hh; row++) {
+    for (let x = -hw - 60 + (row & 1) * 46; x < hw + 46; x += 92) {
+      ctx.fillStyle = PAL.tileA; ctx.fillRect(x, fy + row * 46, 46, 46);
+      ctx.fillStyle = PAL.tileB; ctx.fillRect(x + 46, fy + row * 46, 46, 46);
+    }
+  }
+  ctx.fillStyle = INK; ctx.fillRect(-hw, fy - 2, hw * 2, 4);
 }
 
 function drawCustomer(ctx, x, y, cust, holds, beat, t, bob) {
   ctx.save(); ctx.translate(x, y);
-  // chair
-  ctx.fillStyle = PAL.chairDark; ctx.fillRect(-8, -20, 16, 60); roundRect(ctx, -50, 34, 100, 10, 5); ctx.fill();
-  ctx.fillStyle = PAL.seat; roundRect(ctx, -70, -60, 140, 46, 18); ctx.fill(); roundRect(ctx, -76, -150, 40, 110, 16); ctx.fill();
-  ctx.fillStyle = PAL.chair; roundRect(ctx, -84, -66, 30, 10, 5); ctx.fill(); roundRect(ctx, 54, -66, 30, 10, 5); ctx.fill();
-  // body (cape)
+  // barber chair
+  roundRect(ctx, -10, -24, 20, 66, 5); inked(ctx, PAL.chrome, 3.5);
+  ctx.beginPath(); ctx.ellipse(0, 42, 56, 9, 0, 0, 6.2832); inked(ctx, PAL.chrome, 3.5);
+  roundRect(ctx, -80, -154, 42, 112, 16); inked(ctx, PAL.seat, 4);
+  roundRect(ctx, -72, -62, 144, 46, 18); inked(ctx, PAL.seat, 4);
+  roundRect(ctx, -88, -70, 32, 12, 5); inked(ctx, PAL.chair, 3);
+  roundRect(ctx, 56, -70, 32, 12, 5); inked(ctx, PAL.chair, 3);
   const sq = bob * 0.04;
   ctx.save(); ctx.scale(1 + sq, 1 - sq);
-  ctx.fillStyle = '#eef2ff';
-  ctx.beginPath(); ctx.moveTo(-56, -50); ctx.quadraticCurveTo(0, -150, 56, -50); ctx.closePath(); ctx.fill();
-  // head
+  // cape
+  ctx.beginPath(); ctx.moveTo(-58, -52); ctx.quadraticCurveTo(0, -152, 58, -52); ctx.closePath(); inked(ctx, '#ffffff', 4);
+  ctx.strokeStyle = 'rgba(42,22,54,0.2)'; ctx.lineWidth = 3;
+  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 20, -60); ctx.lineTo(i * 12, -100); ctx.stroke(); }
+  // wild hair: one tuft per hold in the phrase, plus two that are just for show (behind the head)
   const hx = 4, hy = -150;
-  ctx.fillStyle = cust.skin; oval(ctx, hx, hy, 42, 40); ctx.fill();
-  // antennae
-  ctx.strokeStyle = cust.skin; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(hx - 24, hy - 30); ctx.lineTo(hx - 40, hy - 52); ctx.moveTo(hx + 30, hy - 28); ctx.lineTo(hx + 48, hy - 46); ctx.stroke();
-  ctx.fillStyle = '#ffd23f'; circle(ctx, hx - 40, hy - 52, 5); ctx.fill(); circle(ctx, hx + 48, hy - 46, 5); ctx.fill();
-  // three eyes, nervous glance at the razor
-  const look = 0.8;
-  for (let i = -1; i <= 1; i++) {
-    ctx.fillStyle = '#ffffff'; circle(ctx, hx + i * 15, hy - 2 - (i === 0 ? 6 : 0), 8); ctx.fill();
-    ctx.fillStyle = PAL.ink; circle(ctx, hx + i * 15 + look * 3, hy - 2 - (i === 0 ? 6 : 0), 4); ctx.fill();
-  }
-  const happy = cust.cut > 0;
-  ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3;
-  ctx.beginPath();
-  if (happy) ctx.arc(hx, hy + 14, 10, 0.2, Math.PI - 0.2); else { ctx.moveTo(hx - 8, hy + 22); ctx.lineTo(hx + 8, hy + 22); }
-  ctx.stroke();
-  // wild hair: one tuft per hold in the phrase, plus two that are just for show
   for (let k = 0; k < cust.tufts; k++) {
     let gone = 0;
     for (let i = 0; i < holds.length; i++) {
@@ -329,14 +338,25 @@ function drawCustomer(ctx, x, y, cust, holds, beat, t, bob) {
     }
     if (gone) continue;
     const a = -1.2 + (k / Math.max(1, cust.tufts - 1)) * 2.4 + Math.sin(beat * Math.PI + k) * 0.06;
-    const tx = hx + Math.sin(a) * 30, ty = hy - 30 - Math.cos(a) * 6;
+    const tx = hx + Math.sin(a) * 30, ty = hy - 26 - Math.cos(a) * 6;
     ctx.save(); ctx.translate(tx, ty); ctx.rotate(a * 0.7);
-    ctx.fillStyle = cust.hair;
-    ctx.beginPath(); ctx.moveTo(-16, 8);
+    ctx.beginPath(); ctx.moveTo(-16, 10);
     ctx.bezierCurveTo(-26, -40, 10, -60, 4 + Math.sin(beat * 3 + k) * 4, -96 - hash(cust.seed * 9 + k) * 30);
-    ctx.bezierCurveTo(20, -50, 20, -20, 16, 8); ctx.closePath(); ctx.fill();
+    ctx.bezierCurveTo(20, -50, 20, -20, 16, 10); ctx.closePath();
+    inked(ctx, cust.hair, 4);
     ctx.restore();
   }
+  // head: one of the station's bean folk
+  oval(ctx, hx, hy, 42, 40); inked(ctx, cust.skin);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; oval(ctx, hx - 22, hy - 18, 4, 7, -0.5); ctx.fill();
+  const nervous = cust.cut === 0;
+  eyes(ctx, hx + 4, hy - 2, 13, 7, 1, 0, cust.cut > 0);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (nervous) { ctx.moveTo(hx - 6, hy + 20); ctx.quadraticCurveTo(hx + 2, hy + 16, hx + 10, hy + 20); }
+  else ctx.arc(hx + 2, hy + 12, 10, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,111,145,0.5)'; oval(ctx, hx - 22, hy + 12, 7, 4); ctx.fill(); oval(ctx, hx + 30, hy + 12, 7, 4); ctx.fill();
   ctx.restore();
   ctx.restore();
   void t;
@@ -345,111 +365,91 @@ function drawCustomer(ctx, x, y, cust, holds, beat, t, bob) {
 function drawDrone(ctx, x, y, spin, snipK, beat) {
   ctx.save(); ctx.translate(x, y);
   // propeller
-  ctx.strokeStyle = '#c9d3e6'; ctx.lineWidth = 4;
   const pa = beat * 40;
-  ctx.beginPath(); ctx.moveTo(Math.cos(pa) * -34, -44); ctx.lineTo(Math.cos(pa) * 34, -44); ctx.stroke();
-  ctx.fillStyle = '#c9d3e6'; ctx.fillRect(-3, -44, 6, 14);
-  // body
-  ctx.fillStyle = PAL.droneDark; circle(ctx, 0, 0, 34); ctx.fill();
-  ctx.fillStyle = PAL.drone; circle(ctx, -2, -2, 31); ctx.fill();
-  ctx.fillStyle = PAL.visor; roundRect(ctx, -22, -14, 44, 22, 10); ctx.fill();
-  ctx.fillStyle = PAL.eye;
-  const squint = snipK > 0 ? 0.3 : 1;
-  oval(ctx, -9, -3, 5, 5 * squint); ctx.fill(); oval(ctx, 9, -3, 5, 5 * squint); ctx.fill();
-  // demo razor with a charge ring
-  ctx.translate(46, 18);
-  ctx.rotate(-0.3 - spin * 0.4 + snipK * 0.7);
-  drawRazor(ctx, spin, beat, 0.7);
+  ctx.beginPath(); ctx.moveTo(Math.cos(pa) * -36, -48); ctx.lineTo(Math.cos(pa) * 36, -48); fat(ctx, 4, PAL.chrome);
+  roundRect(ctx, -4, -50, 8, 18, 3); inked(ctx, PAL.chrome, 3);
+  // arm holding the demo razor
+  ctx.save(); ctx.translate(22, 14); ctx.rotate(0.35 - spin * 0.45 + snipK * 0.8);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(30, 0); fat(ctx, 7, PAL.chrome);
+  ctx.translate(30, 0); ctx.scale(0.62, 0.62);
+  drawRazor(ctx, spin, beat);
+  ctx.restore();
+  // body + visor with the cast's bean eyes
+  circle(ctx, 0, 0, 33); inked(ctx, PAL.drone);
+  roundRect(ctx, -23, -15, 46, 24, 11); inked(ctx, PAL.visor, 3);
+  eyes(ctx, 0, -3, 9, 5, 0.6, 0, snipK > 0, PAL.eye);
   ctx.restore();
   if (spin > 0) {
-    ctx.strokeStyle = PAL.neon2; ctx.lineWidth = 5; ctx.globalAlpha = 0.8;
-    ctx.beginPath(); ctx.arc(x, y, 46, -Math.PI / 2, -Math.PI / 2 + spin * TAU); ctx.stroke();
-    ctx.globalAlpha = 1;
+    circle(ctx, x, y, 50); ctx.strokeStyle = 'rgba(42,22,54,0.35)'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 50, -Math.PI / 2, -Math.PI / 2 + spin * TAU); ctx.strokeStyle = PAL.neon2; ctx.lineWidth = 5; ctx.stroke();
   }
   if (snipK > 0) {
-    ctx.globalAlpha = snipK; ctx.fillStyle = '#ffffff';
-    ctx.font = '900 22px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.fillText('snip!', x + 60, y - 40 - (1 - snipK) * 14);
+    ctx.globalAlpha = snipK;
+    drawLetters(ctx, 'SNIP!', x + 66, y - 44 - (1 - snipK) * 14, 18, SNIP_LT);
     ctx.globalAlpha = 1;
   }
 }
+const SNIP_LT = { fill: '#3ef3ff', middle: true, align: 'center', outline: 1.1, shadow: 0.7 };
 
 /** Clippers: a handle and a blade head whose teeth blur faster as it charges. */
-function drawRazor(ctx, charge, beat, s) {
-  ctx.save(); ctx.scale(s, s);
-  ctx.fillStyle = PAL.chrome; roundRect(ctx, -8, -8, 70, 16, 7); ctx.fill();
-  ctx.fillStyle = PAL.razor; roundRect(ctx, 56, -22, 26, 44, 6); ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  const sh = charge > 0 ? Math.sin(beat * 160) * 3 * charge : 0;
-  for (let i = 0; i < 5; i++) ctx.fillRect(82, -20 + i * 9 + sh, 9, 5);
+function drawRazor(ctx, charge, beat) {
   if (charge > 0) {
-    ctx.globalAlpha = 0.3 + charge * 0.5; ctx.fillStyle = PAL.neon2;
-    circle(ctx, 86, 0, 18 + charge * 10); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.25 + charge * 0.4; ctx.fillStyle = PAL.neon2;
+    circle(ctx, 86, 0, 18 + charge * 12); ctx.fill(); ctx.globalAlpha = 1;
   }
-  ctx.restore();
+  roundRect(ctx, -8, -8, 70, 16, 7); inked(ctx, PAL.chrome, 3.5);
+  roundRect(ctx, 56, -22, 26, 44, 6); inked(ctx, PAL.razor, 3.5);
+  const sh = charge > 0 ? Math.sin(beat * 160) * 3 * charge : 0;
+  for (let i = 0; i < 5; i++) { roundRect(ctx, 82, -20 + i * 9 + sh, 10, 5, 2); inked(ctx, '#ffffff', 2); }
 }
 
-function drawBarber(ctx, x, y, holding, charge, lunge, fumble, happy, blink, beat, t) {
+function drawBarber(ctx, x, y, holding, charge, lunge, fumble, happy, blink, beat, t, ring = true) {
   ctx.save();
   // wind-up leans back, the snip lunges at the hair
-  const lean = holding ? -charge * 26 : lunge * 40 * 0.0 - lunge * 70;
-  ctx.translate(x + (holding ? charge * 22 : lean), y);
+  ctx.translate(x + (holding ? charge * 22 : -lunge * 70), y);
   ctx.rotate(holding ? charge * 0.12 : -lunge * 0.18);
   // rocket flame
   const fl = 0.6 + (holding ? charge * 0.8 : 0) + Math.sin(t * 40) * 0.12;
-  ctx.fillStyle = PAL.flame2;
-  ctx.beginPath(); ctx.moveTo(-20, 84); ctx.quadraticCurveTo(0, 84 + 80 * fl, 20, 84); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PAL.flame;
-  ctx.beginPath(); ctx.moveTo(-12, 84); ctx.quadraticCurveTo(0, 84 + 50 * fl, 12, 84); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PAL.chrome; roundRect(ctx, -24, 66, 48, 22, 8); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-20, 84); ctx.quadraticCurveTo(0, 84 + 80 * fl, 20, 84); ctx.closePath(); inked(ctx, PAL.flame2, 3.5);
+  ctx.beginPath(); ctx.moveTo(-11, 84); ctx.quadraticCurveTo(0, 84 + 46 * fl, 11, 84); ctx.closePath(); ctx.fillStyle = PAL.flame; ctx.fill();
+  roundRect(ctx, -24, 64, 48, 24, 8); inked(ctx, PAL.chrome, 4);
   // body
   const sq = holding ? charge * 0.08 : -lunge * 0.06;
   ctx.save(); ctx.scale(1 + sq, 1 - sq);
-  ctx.fillStyle = PAL.botDark; oval(ctx, 0, 10, 56, 64); ctx.fill();
-  ctx.fillStyle = PAL.bot; oval(ctx, -3, 6, 52, 60); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; oval(ctx, -20, -20, 12, 20); ctx.fill();
-  // apron
-  ctx.fillStyle = '#ffffff'; roundRect(ctx, -30, 10, 60, 50, 12); ctx.fill();
-  ctx.fillStyle = PAL.neon; ctx.fillRect(-30, 10, 60, 6);
+  oval(ctx, 0, 8, 54, 62); inked(ctx, PAL.bot);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)'; oval(ctx, -26, -18, 6, 12, -0.4); ctx.fill();
+  roundRect(ctx, -30, 10, 60, 48, 12); inked(ctx, '#ffffff', 3);
+  ctx.fillStyle = '#ff5fa2'; ctx.fillRect(-28, 12, 56, 6);
   // head dome
-  ctx.fillStyle = PAL.chrome; circle(ctx, 0, -70, 42); ctx.fill();
-  ctx.fillStyle = PAL.visor; roundRect(ctx, -34, -86, 68, 32, 14); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -112); ctx.lineTo(0, -126); line(ctx, 4);
+  circle(ctx, 0, -128, 7); inked(ctx, '#ff5fa2', 3);
+  circle(ctx, 0, -70, 42); inked(ctx, PAL.chrome);
+  roundRect(ctx, -34, -88, 68, 34, 15); inked(ctx, PAL.visor, 3.5);
   if (fumble > 0.1) {
-    ctx.strokeStyle = '#ff5d5d'; ctx.lineWidth = 4;
-    for (let s = -1; s <= 1; s += 2) { ctx.beginPath(); ctx.moveTo(s * 14 - 6, -76); ctx.lineTo(s * 14 + 6, -64); ctx.moveTo(s * 14 + 6, -76); ctx.lineTo(s * 14 - 6, -64); ctx.stroke(); }
-  } else if (happy) {
-    ctx.strokeStyle = PAL.eye; ctx.lineWidth = 4;
-    for (let s = -1; s <= 1; s += 2) { ctx.beginPath(); ctx.arc(s * 14, -66, 7, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+    ctx.strokeStyle = '#ff5d5d'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (let s = -1; s <= 1; s += 2) { ctx.beginPath(); ctx.moveTo(s * 13 - 6, -78); ctx.lineTo(s * 13 + 6, -66); ctx.moveTo(s * 13 + 6, -78); ctx.lineTo(s * 13 - 6, -66); ctx.stroke(); }
   } else {
-    ctx.fillStyle = PAL.eye;
-    const e = 1 - clamp(blink, 0, 1) * 0.85;
-    oval(ctx, -14 - charge * 3, -70, 7, 8 * e); ctx.fill(); oval(ctx, 14 - charge * 3, -70, 7, 8 * e); ctx.fill();
+    eyes(ctx, -charge * 3, -71, 13, 7, -0.7, blink, happy, PAL.eye);
   }
-  ctx.fillStyle = PAL.neon; circle(ctx, 0, -118, 6); ctx.fill();
-  ctx.fillStyle = PAL.chrome; ctx.fillRect(-2, -114, 4, 8);
   ctx.restore();
   // arm + razor reaching toward the customer (to the left)
   ctx.save(); ctx.translate(-40, 10);
-  const armA = Math.PI + (holding ? -0.5 - charge * 0.5 : -0.2 + lunge * 0.4);
-  ctx.rotate(armA);
-  ctx.strokeStyle = PAL.chrome; ctx.lineWidth = 12; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(50, 0); ctx.stroke();
+  ctx.rotate(Math.PI + (holding ? -0.5 - charge * 0.5 : -0.2 + lunge * 0.4));
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(50, 0); fat(ctx, 11, PAL.chrome);
   ctx.translate(50, 0); ctx.rotate(0.4);
-  drawRazor(ctx, holding ? Math.min(1, charge) : 0, beat, 1);
+  drawRazor(ctx, holding ? Math.min(1, charge) : 0, beat);
   ctx.restore();
   ctx.restore();
   // charge ring: fills exactly on the snip beat
-  if (holding) {
+  if (holding && ring) {
     const k = Math.min(1, charge);
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.arc(x, y - 10, 100, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = k >= 0.97 ? PAL.razor : PAL.neon2;
-    ctx.beginPath(); ctx.arc(x, y - 10, 100, -Math.PI / 2, -Math.PI / 2 + k * TAU); ctx.stroke();
+    circle(ctx, x, y - 10, 100); ctx.strokeStyle = 'rgba(42,22,54,0.45)'; ctx.lineWidth = 12; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y - 10, 100, -Math.PI / 2, -Math.PI / 2 + k * TAU);
+    ctx.strokeStyle = k >= 0.97 ? PAL.razor : PAL.neon2; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.stroke();
   }
-  void shadow; void eyes; void SHAPE_DOT;
 }
 
-// ─── Music: E minor synthwave ────────────────────────────────────────────────────
+// ─── Music: E minor space-lounge groove ────────────────────────────────────────────────────
 const CHORDS = [
   { root: 40, tones: [64, 67, 71] },
   { root: 36, tones: [64, 67, 72] },

@@ -7,7 +7,8 @@ import { Minigame, T3 } from './base.js';
 import { buildTempoMap } from '../conductor.js';
 import { pattern } from '../sequencer.js';
 import { SHAPE_DOT } from '../fx.js';
-import { action, pulse, oval, circle, vgrad, clamp, hash, roundRect, font, numStr, radial, TAU } from '../gfx.js';
+import { action, pulse, oval, circle, vgrad, clamp, hash, roundRect, numStr, radial, TAU, eyes, inked, INK, poster } from '../gfx.js';
+import { drawLetters } from '../lettering.js';
 
 // ─── Chart: four parts per cycle; each part = one call-and-response pair ───────────
 export const CHART = [
@@ -26,7 +27,7 @@ export const TEMPO = [
 
 const PAL = {
   skyTop: '#04061a', skyBot: '#1c1650', moon: '#fff4d6', hill: '#0b0f2a', hill2: '#141a3d', pine: '#070a1f',
-  stage: '#2a1a14', stageTop: '#4a2d20', body: '#0d0b1e', drum: '#6b2f1f', drumHead: '#f1dcb8', rope: '#c9a35a',
+  stage: '#3a2418', stageTop: '#5e3a26', body: '#4b3d8f', bodyLit: '#6a5bb8', drum: '#a8472e', drumHead: '#f1dcb8', hoop: '#e6b95a',
   firefly: '#eaff8a', fireGlow: '#b6ff3b', lead: '#ff4d4d', me: '#ffd23f', mid1: '#6bd1ff', mid2: '#c08cff',
 };
 
@@ -37,22 +38,22 @@ const NFLY = 36;
 
 export class NightDrummers extends Minigame {
   static meta = {
-    id: 'night', title: 'Night Drummers', bpm: 90, bpmLabel: '90→130 BPM', hint: 'Answer the drum. It speeds up!',
+    id: 'night', title: 'Night Drummers', bpm: 90, bpmLabel: '90→130 BPM', hint: 'Answer the drum',
     blurb: 'Four parts, rising tempo', color: '#d7ff6b', mechanic: 'tap',
   };
 
   static comments = {
-    superb: ['The hills are still echoing. Legendary drumming.', 'The fireflies spelled your name in the sky.'],
-    flawless: 'Not one beat lost, even at full speed. The night belongs to you.',
-    ok: ['The tempo pushed you, but you kept the fire going.', 'Solid! The leader nods once — high praise.'],
-    tryagain: ['The tempo ran away from you. The fireflies wandered off.', 'Listen to the red lantern: it plays every part first.'],
+    superb: ['The hills are still echoing.', 'You kept up all the way to top speed.'],
+    flawless: 'Not one beat lost, even at full speed.',
+    ok: ['The tempo pushed you, but you kept the fire going.', 'Solid. The leader gives you one nod.'],
+    tryagain: ['The tempo ran away from you.', 'Listen to the red lantern. It plays every part first.'],
     tags: {
-      triplet: 'The rolling triplets got tangled. Think "don-ka-ka, don-ka-ka".',
-      offbeat: 'The off-beat strikes slipped. Feel the space between the beats.',
-      fast: 'The last cycle was too fast for you. Stay loose and keep listening.',
+      triplet: 'The rolling triplets got tangled. Think don-ka-ka, don-ka-ka.',
+      offbeat: 'The off-beat hits slipped. Feel the space between the beats.',
+      fast: 'The last cycle was too fast. Stay loose and keep listening.',
     },
-    rush: 'You were rushing ahead — the ramp is gradual, don\'t jump it.',
-    drag: 'You fell behind as it sped up. Lean forward into the tempo.',
+    rush: 'You rushed ahead. The speed-up is gradual.',
+    drag: 'You fell behind as it sped up. Lean into the tempo.',
   };
 
   constructor(env, opts) {
@@ -142,14 +143,16 @@ export class NightDrummers extends Minigame {
       f.x = (hash(i + 7) * 2 - 1) * hw + Math.sin(t * sx + i) * 60;
       f.y = -hh * 0.2 + (hash(i + 13) * 2 - 1) * hh * 0.55 + Math.cos(t * sy + i * 2) * 40;
       const tw = 0.35 + 0.65 * Math.max(0, Math.sin(t * (1 + hash(i + 2)) + i)) * (0.6 + p * 0.4);
-      ctx.fillStyle = PAL.fireGlow; ctx.globalAlpha = tw * 0.35; circle(ctx, f.x, f.y, 8); ctx.fill();
+      ctx.fillStyle = PAL.fireGlow; ctx.globalAlpha = tw * 0.22; circle(ctx, f.x, f.y, 12); ctx.fill();
+      ctx.globalAlpha = tw * 0.45; circle(ctx, f.x, f.y, 6); ctx.fill();
       ctx.fillStyle = PAL.firefly; ctx.globalAlpha = tw; circle(ctx, f.x, f.y, 3); ctx.fill();
     }
     ctx.globalAlpha = 1;
 
     // stage platform
-    ctx.fillStyle = PAL.stageTop; ctx.fillRect(-hw, BASE_Y, hw * 2, 14);
     ctx.fillStyle = PAL.stage; ctx.fillRect(-hw, BASE_Y + 14, hw * 2, hh);
+    ctx.fillStyle = PAL.stageTop; ctx.fillRect(-hw, BASE_Y, hw * 2, 14);
+    ctx.fillStyle = INK; ctx.fillRect(-hw, BASE_Y - 2, hw * 2, 4); ctx.fillRect(-hw, BASE_Y + 13, hw * 2, 3);
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     for (let x = -hw - ((hw + 1000) % 70); x < hw; x += 70) ctx.fillRect(x, BASE_Y + 14, 3, hh);
 
@@ -174,47 +177,43 @@ export class NightDrummers extends Minigame {
       drawDrummer(ctx, DRUMMERS[i], BASE_Y, acts[i], LANTERN[i], i === 3, i === 0, beat);
     }
 
-    // part label + tempo readout
-    if (info && (info.role === 'cue' || info.role === 'play')) {
-      const pi = this.seekPart(bar);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = font(900, 30);
-      ctx.fillStyle = info.role === 'cue' ? PAL.lead : PAL.me;
-      ctx.globalAlpha = 0.9;
-      ctx.fillText(PART_LABEL[pi], 0, -hh + 46);
-      ctx.globalAlpha = 1;
+    // four pennants, one per part: red while the leader plays it, gold while you answer
+    const pi = info && (info.role === 'cue' || info.role === 'play') ? this.seekPart(bar) : -1;
+    for (let i = 0; i < 4; i++) {
+      const x = -96 + i * 64, y = -hh + 44, on = i === pi;
+      const drop = on ? 10 + pulse(beat, 5) * 5 : 0;
+      ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.lineTo(x + 22, y); ctx.lineTo(x, y + 44 + drop); ctx.closePath();
+      inked(ctx, on ? (info.role === 'cue' ? PAL.lead : PAL.me) : '#3b3370', 3.5);
+      drawLetters(ctx, PARTS[i], x, y + 14 + drop * 0.4, 14, on ? PART_ON : PART_OFF);
     }
-    // tempo readout under the part label (the ramp is part of the challenge)
-    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.font = font(800, 18); ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.fillText(numStr(Math.round(this.cond.bpmAt(beat))), -4, -hh + 80);
-    ctx.textAlign = 'left'; ctx.font = font(700, 13);
-    ctx.fillText('BPM', 4, -hh + 81);
+    ctx.fillStyle = INK; ctx.fillRect(-130, -hh + 42, 260, 3);
   }
 
   seekPart(bar) { return this.barPart[bar] || 0; }
 
   static drawMascot(ctx, x, y, s, beat) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.7, s * 0.7);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * 1.2, s * 1.2);
     const f = beat - Math.floor(beat);
     drawDrummer(ctx, 0, 0, action(f < 0.75 ? f : f - 1, 0.25, 0.4), PAL.me, true, false, beat);
     ctx.restore();
   }
 
+  /** Stage-card poster: the leader strikes under a red lantern, fireflies all around. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, 0, h, [0, PAL.skyTop, 1, PAL.skyBot]); ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h * 0.45); ctx.scale(h / 520, h / 520);
-    drawNight(ctx, 480, 260, 0, 0);
-    ctx.fillStyle = PAL.firefly;
-    for (let i = 0; i < 18; i++) { ctx.globalAlpha = 0.8; circle(ctx, (hash(i) * 2 - 1) * 420, (hash(i + 5) * 2 - 1) * 150 - 40, 3); ctx.fill(); }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = PAL.stageTop; ctx.fillRect(-480, BASE_Y, 960, 14);
-    ctx.fillStyle = PAL.stage; ctx.fillRect(-480, BASE_Y + 14, 960, 200);
+    poster(ctx, w, h, '#1c1650', '#2a2370', '#d7ff6b');
+    ctx.fillStyle = PAL.stage; ctx.fillRect(0, h * 0.84, w, h * 0.16);
+    ctx.fillStyle = INK; ctx.fillRect(0, h * 0.84 - 2, w, 4);
+    ctx.translate(w / 2, h * 0.84); ctx.scale(h / 300, h / 300);
     const g = radial(ctx, 0, 0, 120, 'rgba(255,220,140,0.55)', 'rgba(255,220,140,0)');
-    for (let i = 0; i < 4; i++) {
-      drawLantern(ctx, DRUMMERS[i], -260, BASE_Y - 370, LANTERN[i], i === 0 ? 1 : 0.2, 0, g);
-      drawDrummer(ctx, DRUMMERS[i], BASE_Y, i === 0 ? 0.8 : -0.3, LANTERN[i], i === 3, i === 0, 0);
+    drawLantern(ctx, -120, -320, -250, PAL.lead, 1, 0, g);
+    drawLantern(ctx, 120, -320, -250, PAL.me, 0.2, 0, g);
+    drawDrummer(ctx, -120, 0, 0.8, PAL.lead, false, true, 0);
+    drawDrummer(ctx, 120, 0, -0.45, PAL.me, true, false, 0);
+    for (let i = 0; i < 14; i++) {
+      const fx = (hash(i) * 2 - 1) * 260, fy = -60 - hash(i + 5) * 200;
+      ctx.fillStyle = PAL.fireGlow; ctx.globalAlpha = 0.3; circle(ctx, fx, fy, 9); ctx.fill();
+      ctx.fillStyle = PAL.firefly; ctx.globalAlpha = 1; circle(ctx, fx, fy, 3.5); ctx.fill();
     }
     ctx.restore();
   }
@@ -222,9 +221,10 @@ export class NightDrummers extends Minigame {
 
 const ACTS = [0, 0, 0, 0];
 const LANTERN = [PAL.lead, PAL.mid1, PAL.mid2, PAL.me];
-const PART_LABEL = ['PART A', 'PART B', 'PART C', 'PART D'];
+const PART_ON = { fill: '#fff4e0', middle: true, align: 'center', outline: 1.1, shadow: 0 };
+const PART_OFF = { fill: '#8a7fc0', middle: true, align: 'center', outline: 0, shadow: 0 };
 const PENTA = [74, 77, 79, 81, 84, 86, 89, 91];
-void PARTS;
+
 
 // ─── Drawing ─────────────────────────────────────────────────────────────────────
 function drawNight(ctx, hw, hh, beat, t) {
@@ -260,58 +260,72 @@ function drawNight(ctx, hw, hh, beat, t) {
 
 function drawLantern(ctx, x, top, y, color, glowK, beat, glow) {
   const sway = Math.sin(beat * Math.PI * 0.5 + x) * 3;
-  ctx.strokeStyle = '#2a2340'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + sway, y - 30); ctx.stroke();
+  ctx.fillStyle = INK; ctx.fillRect(x - 1.5, top, 3, y - 30 - top);
   ctx.save(); ctx.translate(x + sway, y);
-  const g = 0.35 + glowK * 0.65;
-  ctx.globalAlpha = g; ctx.scale(1 + glowK * 0.4, 1 + glowK * 0.4); ctx.fillStyle = glow; circle(ctx, 0, 0, 120); ctx.fill();
+  ctx.globalAlpha = 0.35 + glowK * 0.65; ctx.scale(1 + glowK * 0.4, 1 + glowK * 0.4); ctx.fillStyle = glow; circle(ctx, 0, 0, 120); ctx.fill();
   ctx.restore();
   ctx.save(); ctx.translate(x + sway, y);
-  ctx.globalAlpha = 0.75 + glowK * 0.25;
-  ctx.fillStyle = color; oval(ctx, 0, 0, 22, 28); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; oval(ctx, -6, -6, 6, 14); ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#1a1424'; ctx.fillRect(-12, -32, 24, 6); ctx.fillRect(-12, 26, 24, 6);
+  oval(ctx, 0, 0, 22, 28); inked(ctx, color, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; oval(ctx, -7, -8, 5, 11); ctx.fill();
+  roundRect(ctx, -12, -34, 24, 8, 3); inked(ctx, '#3b3370', 3);
+  roundRect(ctx, -12, 26, 24, 8, 3); inked(ctx, '#3b3370', 3);
   ctx.restore();
 }
 
-/** Silhouette drummer. act: action() value — negative raises the sticks, positive strikes. */
+/** Ink-outlined fat stroke (arms, sticks). */
+function fat(ctx, w, color) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK; ctx.lineWidth = w + 7; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+}
+
+/**
+ * A drummer: one of the parade's bean folk in a headband, lit warm by the lantern above.
+ * act: action() value — negative raises the sticks, positive strikes.
+ */
 function drawDrummer(ctx, x, y, act, color, me, lead, beat) {
   ctx.save(); ctx.translate(x, y);
-  // drum on a stand, head lit by the lantern
-  ctx.fillStyle = '#1a120e'; ctx.fillRect(-46, -50, 8, 50); ctx.fillRect(38, -50, 8, 50);
-  ctx.fillStyle = PAL.drum; roundRect(ctx, -52, -112, 104, 70, 28); ctx.fill();
-  ctx.strokeStyle = PAL.rope; ctx.lineWidth = 3;
-  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 20, -110); ctx.lineTo(i * 20 + 10, -44); ctx.stroke(); }
-  const lit = Math.max(0, act);
-  ctx.fillStyle = PAL.drumHead; ctx.globalAlpha = 0.55 + lit * 0.45;
-  oval(ctx, 0, -112, 50, 12); ctx.fill(); ctx.globalAlpha = 1;
-  // body (behind the drum)
+  // body behind the drum
   const sq = act * 0.06;
-  ctx.save(); ctx.translate(0, -112); ctx.scale(1 - sq * 0.5, 1 + sq);
-  ctx.fillStyle = PAL.body;
-  ctx.beginPath(); ctx.moveTo(-42, 0); ctx.quadraticCurveTo(-44, -90, 0, -96); ctx.quadraticCurveTo(44, -90, 42, 0); ctx.closePath(); ctx.fill();
-  const hy = -128 + (act > 0 ? act * 8 : act * 6);
-  circle(ctx, 0, hy, 30); ctx.fill();
+  ctx.save(); ctx.translate(0, -100); ctx.scale(1 - sq * 0.5, 1 + sq);
+  oval(ctx, 0, -40, 46, 58); inked(ctx, me ? '#5a4aa8' : PAL.body);
+  ctx.fillStyle = 'rgba(255,214,140,0.22)'; oval(ctx, 0, -64, 30, 26); ctx.fill(); // lantern light on the face
+  const hy = -62 + (act > 0 ? act * 6 : act * 5);
   // headband in the lantern colour
-  ctx.fillStyle = color; ctx.fillRect(-30, hy - 10, 60, 9);
-  ctx.beginPath(); ctx.moveTo(26, hy - 8); ctx.lineTo(48, hy - 18 + Math.sin(beat * 6) * 4); ctx.lineTo(46, hy - 2); ctx.closePath(); ctx.fill();
-  if (me || lead) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85; circle(ctx, -10, hy + 4, 3); ctx.fill(); circle(ctx, 10, hy + 4, 3); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.beginPath(); ctx.moveTo(-44, hy - 32); ctx.quadraticCurveTo(0, hy - 42, 44, hy - 32); ctx.lineTo(43, hy - 20); ctx.quadraticCurveTo(0, hy - 30, -43, hy - 20); ctx.closePath();
+  inked(ctx, color, 3.5);
+  ctx.beginPath(); ctx.moveTo(40, hy - 28); ctx.lineTo(62, hy - 40 + Math.sin(beat * 6) * 4); ctx.lineTo(58, hy - 22); ctx.closePath(); inked(ctx, color, 3);
+  eyes(ctx, 0, hy - 2, 13, 6.5, me ? -0.5 : 0.5, 0, act > 0.4, '#fff4e0');
+  ctx.strokeStyle = '#fff4e0'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (act > 0.3) { ctx.ellipse(0, hy + 16, 6, 4 + act * 4, 0, 0, 6.2832); ctx.fillStyle = '#fff4e0'; ctx.fill(); }
+  else { ctx.arc(0, hy + 10, 6, 0.3, Math.PI - 0.3); ctx.stroke(); }
   ctx.restore();
   // arms + sticks: raised on anticipation, slammed down onto the drum head on the strike
   const up = act < 0 ? -act / 0.55 : 0;
   const down = act > 0 ? act : 0;
   const thR = 1.3 - up * 2.5 + down * 0.6; // right arm angle (0 = right, π/2 = down)
-  for (let s = -1; s <= 1; s += 2) {
-    ctx.save(); ctx.translate(s * 30, -176);
-    ctx.rotate(s > 0 ? thR : Math.PI - thR);
-    ctx.strokeStyle = PAL.body; ctx.lineWidth = 14; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(40, 0); ctx.stroke();
-    ctx.strokeStyle = '#e8d2a8'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(36, 0); ctx.lineTo(84, 0); ctx.stroke();
+  for (let sgn = -1; sgn <= 1; sgn += 2) {
+    ctx.save(); ctx.translate(sgn * 32, -150);
+    ctx.rotate(sgn > 0 ? thR : Math.PI - thR);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(36, 0); fat(ctx, 11, me ? '#5a4aa8' : PAL.body);
+    ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(80, 0); fat(ctx, 5, '#f1dcb8');
     ctx.restore();
   }
+  // the drum: a barrel with two brass hoops, its head lighting up on each strike
+  roundRect(ctx, -46, -48, 8, 50, 3); inked(ctx, '#3b2418', 3);
+  roundRect(ctx, 38, -48, 8, 50, 3); inked(ctx, '#3b2418', 3);
+  ctx.beginPath(); ctx.moveTo(-52, -108); ctx.quadraticCurveTo(-62, -76, -50, -44); ctx.lineTo(50, -44); ctx.quadraticCurveTo(62, -76, 52, -108); ctx.closePath();
+  inked(ctx, PAL.drum, 4);
+  ctx.strokeStyle = PAL.hoop; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-56, -94); ctx.lineTo(56, -94); ctx.moveTo(-54, -58); ctx.lineTo(54, -58); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-57, -98); ctx.lineTo(57, -98); ctx.moveTo(-57, -90); ctx.lineTo(57, -90); ctx.moveTo(-55, -62); ctx.lineTo(55, -62); ctx.moveTo(-55, -54); ctx.lineTo(55, -54); ctx.stroke();
+  const lit = Math.max(0, act);
+  oval(ctx, 0, -108, 52, 13); inked(ctx, lit > 0.2 ? '#fff6d0' : PAL.drumHead, 4);
+  if (lit > 0.2) { ctx.globalAlpha = lit * 0.5; ctx.fillStyle = color; oval(ctx, 0, -108, 40, 9); ctx.fill(); ctx.globalAlpha = 1; }
   ctx.restore();
+  void lead;
 }
 
 // ─── Music: D minor pentatonic drone + festival percussion ───────────────────────

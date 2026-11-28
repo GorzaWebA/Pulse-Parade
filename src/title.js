@@ -2,7 +2,7 @@
 // It runs on the same Conductor + Sequencer as the stages, so even the menu is on beat.
 
 import { Sequencer, pattern } from './sequencer.js';
-import { vgrad, hash, TAU, pulse } from './gfx.js';
+import { vgrad, hash, TAU, pulse, line, INK } from './gfx.js';
 
 const BPM = 100;
 
@@ -59,49 +59,41 @@ export class TitleScene {
       ctx.fillRect(x, y, 2.5, 2.5);
     }
     ctx.globalAlpha = 1;
-    // bunting
-    const by = -hh + 40;
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-hw, by); ctx.quadraticCurveTo(0, by + 40, hw, by); ctx.stroke();
-    const flags = Math.ceil(hw / 40);
+    // bunting, sagging between two posts
+    const by = -hh + 18;
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-hw, by); ctx.quadraticCurveTo(0, by + 46, hw, by); ctx.stroke();
+    const flags = Math.ceil(hw / 44);
+    const logoGap = this.app.mode === 'title' || this.app.mode === 'start' ? 170 : 0; // leave room for the logo
     for (let i = -flags; i <= flags; i++) {
-      const x = i * 40, k = x / hw;
-      const y = by + 40 * (1 - k * k) * 0.5 + 1;
-      ctx.fillStyle = FLAG_COLORS[(i + 100) % FLAG_COLORS.length];
+      const x = i * 44, k = x / hw;
+      if (Math.abs(x) < logoGap) continue;
+      const y = by + 46 * (1 - k * k) * 0.5 + 1;
       const sway = Math.sin(beat * Math.PI + i) * 3;
-      ctx.beginPath(); ctx.moveTo(x - 13, y); ctx.lineTo(x + 13, y); ctx.lineTo(x + sway, y + 26); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.lineTo(x + sway, y + 28); ctx.closePath();
+      ctx.fillStyle = FLAG_COLORS[(i + 100) % FLAG_COLORS.length]; ctx.fill(); line(ctx, 3);
     }
     // road
     const roadY = hh * 0.64;
     ctx.fillStyle = '#2b1640';
     ctx.fillRect(-hw, roadY, hw * 2, hh - roadY);
-    ctx.fillStyle = '#3d1f5a';
-    ctx.fillRect(-hw, roadY, hw * 2, 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillStyle = '#4a2468';
+    ctx.fillRect(-hw, roadY, hw * 2, 12);
+    ctx.fillStyle = INK; ctx.fillRect(-hw, roadY - 2, hw * 2, 4);
+    ctx.fillStyle = 'rgba(255,244,224,0.22)';
     const dash = 80, off = ((beat * 30) % dash + dash) % dash;
     for (let x = -hw - dash + off; x < hw + dash; x += dash) ctx.fillRect(x, roadY + 46, 40, 6);
-    // the parade: every mascot, marching on the beat
+    // the parade: every mascot, marching on the beat at one shared scale
     const n = this.stages.length;
-    const spacing = 170;
+    const spacing = 180;
     const total = spacing * n;
     const span = Math.max(total, hw * 2 + 200);
     for (let i = 0; i < n; i++) {
-      let x = ((i * spacing - beat * 22) % span + span) % span - span / 2;
+      const x = ((i * spacing - beat * 22) % span + span) % span - span / 2;
       if (x < -hw - 120 || x > hw + 120) continue;
       const bob = pulse(beat, 6);
       const step = Math.abs(Math.sin(beat * Math.PI));
-      this.stages[i].drawMascot(ctx, x, roadY + 4 - step * 10, 0.72, beat, t, bob);
-    }
-    // confetti
-    for (let i = 0; i < 40; i++) {
-      const sp = 40 + hash(i + 3) * 60;
-      const x = (hash(i + 7) * 2 - 1) * hw + Math.sin(t + i) * 20;
-      const y = ((hash(i + 11) * hh * 2 + t * sp) % (hh * 2)) - hh;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(t * 2 + i);
-      ctx.fillStyle = FLAG_COLORS[i % FLAG_COLORS.length];
-      ctx.globalAlpha = 0.85;
-      ctx.fillRect(-5, -3, 10, 6);
-      ctx.restore();
+      this.stages[i].drawMascot(ctx, x, roadY + 2 - step * 8, 0.62, beat, t, bob);
     }
     ctx.globalAlpha = 1;
     void TAU;

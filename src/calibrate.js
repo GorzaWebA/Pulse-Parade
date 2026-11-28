@@ -8,7 +8,8 @@
 // in), outliers are dropped with a median-absolute-deviation filter, and the mean of
 // the survivors becomes the offset that the judge subtracts from every input.
 
-import { font, clamp, numStr } from './gfx.js';
+import { clamp, numStr, circle, oval, roundRect, line, INK } from './gfx.js';
+import { drawLetters } from './lettering.js';
 
 const BPM = 100;
 const WARMUP_BEATS = 4;
@@ -34,7 +35,7 @@ export class CalibrateScene {
     this.result = null;
     this.nextClick = 0;
     this.state = 'run';
-    this.app.ui.calibMessage('Listen… then tap on every click.', false);
+    this.app.ui.calibMessage(['Listen, then tap on every click'], false);
     scheduler.start((until) => this.schedule(until));
     input.reset();
     input.handler = (kind, t, raw) => { if (kind === 'press') this.tap(raw); };
@@ -63,7 +64,7 @@ export class CalibrateScene {
     this.lastTapErr = err;
     this.taps.push(err);
     const n = this.taps.length;
-    this.app.ui.calibMessage(`Keep going… ${n} / ${TARGET_TAPS}`, false);
+    this.app.ui.calibMessage([`Keep going ${n} / ${TARGET_TAPS}`], false);
     if (n >= TARGET_TAPS) this.finish();
   }
 
@@ -74,7 +75,7 @@ export class CalibrateScene {
     const errs = this.taps.slice().sort((a, b) => a - b);
     if (errs.length < 8) {
       this.result = null;
-      this.app.ui.calibMessage('Not enough taps landed near the clicks. Try again!', true, false);
+      this.app.ui.calibMessage(['Not enough taps near the clicks', 'Give it another go'], true, false);
       return;
     }
     const med = median(errs);
@@ -85,8 +86,8 @@ export class CalibrateScene {
     this.result = { offsetMs: Math.round(mean * 1000), spreadMs: Math.round(sd * 1000), used: keep.length };
     const o = this.result.offsetMs;
     this.app.ui.calibMessage(
-      `Measured offset: <b>${o >= 0 ? '+' : ''}${o} ms</b> (spread ±${this.result.spreadMs} ms, ${keep.length} taps).` +
-      (this.result.spreadMs > 40 ? '<br>Your taps were a bit uneven; a retry may be more accurate.' : ''),
+      [`Your offset: ${o >= 0 ? '+' : ''}${o} ms`,
+        this.result.spreadMs > 40 ? 'Your taps were uneven, a retry may help' : `Steady hands: within ${this.result.spreadMs} ms`],
       true, true);
   }
 
@@ -102,62 +103,62 @@ export class CalibrateScene {
   render(ctx, view, t) {
     const { conductor } = this.app;
     const hw = view.halfW, hh = view.halfH;
-    ctx.fillStyle = '#1d1238';
+    ctx.fillStyle = '#3a1d5c';
     ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+    // floor stripes, like the parade road
+    ctx.fillStyle = '#2f1650';
+    for (let x = -hw - ((hw + 1000) % 80); x < hw; x += 80) ctx.fillRect(x, -hh, 40, hh * 2);
     const beat = conductor.timeToBeat(t);
     const running = this.state === 'run' && beat >= -0.5 && beat < MAX_BEATS;
     const f = beat - Math.floor(beat);
     const p = running && beat >= 0 ? Math.exp(-f * 6) : 0;
     const down = (((Math.floor(beat) % 4) + 4) % 4) === 0;
-    // pulsing metronome disc
-    ctx.globalAlpha = 0.25 + p * 0.5;
-    ctx.fillStyle = down ? '#ffd23f' : '#5cc8ff';
-    ctx.beginPath(); ctx.arc(0, -60, 90 + p * 40, 0, 6.2832); ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff8ec';
-    ctx.beginPath(); ctx.arc(0, -60, 60 + p * 12, 0, 6.2832); ctx.fill();
-    // beat-in-bar dots
+    // the metronome is a big parade drum, struck on every click
+    const cy = -40, r = 92 + p * 10;
+    ctx.fillStyle = INK; roundRect(ctx, -r + 6, cy + 8, r * 2, 70, 16); ctx.fill(); // hard sticker shadow
+    roundRect(ctx, -r, cy, r * 2, 70, 16); ctx.fillStyle = '#ff5d5d'; ctx.fill(); line(ctx, 5);
+    ctx.strokeStyle = '#fff4e0'; ctx.lineWidth = 5;
+    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * r * 0.28, cy + 6); ctx.lineTo(i * r * 0.28 + r * 0.14, cy + 64); ctx.stroke(); }
+    oval(ctx, 0, cy, r, r * 0.38); ctx.fillStyle = down && p > 0.3 ? '#ffd23f' : '#fff4e0'; ctx.fill(); line(ctx, 5);
+    if (p > 0.05) { ctx.globalAlpha = p; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6; oval(ctx, 0, cy, r + 18 * (1 - p) + 8, (r + 18) * 0.38); ctx.stroke(); ctx.globalAlpha = 1; }
+    // the count of good taps sits on the drum head
+    drawLetters(ctx, numStr(Math.min(this.taps.length, TARGET_TAPS)), 0, cy, 30, { fill: '#ffd23f', middle: true, align: 'center' });
+    // beat-in-bar beads
     const bi = running && beat >= 0 ? ((Math.floor(beat) % 4) + 4) % 4 : -1;
     for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i === bi ? '#ffd23f' : 'rgba(255,255,255,0.2)';
-      ctx.beginPath(); ctx.arc(-60 + i * 40, 70, 9, 0, 6.2832); ctx.fill();
+      circle(ctx, -54 + i * 36, 70, 9); ctx.fillStyle = i === bi ? '#ffd23f' : 'rgba(255,244,224,0.3)'; ctx.fill(); line(ctx, 3);
     }
     // tap flash
     if (this.flash > 0) {
       ctx.strokeStyle = '#3ee0b5'; ctx.lineWidth = 6; ctx.globalAlpha = this.flash;
-      ctx.beginPath(); ctx.arc(0, -60, 150 - this.flash * 40, 0, 6.2832); ctx.stroke();
+      oval(ctx, 0, cy, r + 40 - this.flash * 30, (r + 40 - this.flash * 30) * 0.45); ctx.stroke();
       ctx.globalAlpha = 1;
       this.flash = Math.max(0, this.flash - 0.06);
     }
-    // error strip: −150 … +150 ms
-    const W = Math.min(300, hw - 30), y = 130;
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(-W, y - 18, W * 2, 36);
-    ctx.fillStyle = 'rgba(62,224,181,0.25)';
+    // the ruler: −150 … +150 ms, a paper strip
+    const W = Math.min(280, hw - 30), y = 130;
+    roundRect(ctx, -W - 8, y - 22, W * 2 + 16, 44, 12); ctx.fillStyle = '#fff4e0'; ctx.fill(); line(ctx, 4);
+    ctx.fillStyle = 'rgba(62,224,181,0.45)';
     ctx.fillRect((-45 / 150) * W, y - 18, (90 / 150) * W, 36);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(-1, y - 22, 2, 44);
-    ctx.font = font(700, 13); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.fillText('early', -W + 24, y + 24); ctx.fillText('late', W - 20, y + 24); ctx.fillText('0', 0, y + 24);
+    ctx.fillStyle = INK;
+    for (let ms = -150; ms <= 150; ms += 25) ctx.fillRect((ms / 150) * W - 1, y + (ms % 75 ? 10 : 4), 2, ms % 75 ? 8 : 14);
     for (let i = 0; i < this.taps.length; i++) {
-      const e = this.taps[i] * 1000;
-      const x = clamp(e / 150, -1, 1) * W;
-      ctx.globalAlpha = 0.35 + 0.65 * ((i + 1) / this.taps.length);
-      ctx.fillStyle = '#ffd23f';
-      ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.2832); ctx.fill();
+      const x = clamp((this.taps[i] * 1000) / 150, -1, 1) * W;
+      ctx.globalAlpha = 0.4 + 0.6 * ((i + 1) / this.taps.length);
+      circle(ctx, x, y - 4, 7); ctx.fillStyle = '#ffd23f'; ctx.fill(); line(ctx, 2.5);
     }
     ctx.globalAlpha = 1;
     if (this.result) {
       const x = clamp(this.result.offsetMs / 150, -1, 1) * W;
-      ctx.fillStyle = '#ff5fa2';
-      ctx.fillRect(x - 2, y - 26, 4, 52);
+      roundRect(ctx, x - 3, y - 28, 6, 56, 3); ctx.fillStyle = '#ff5fa2'; ctx.fill(); line(ctx, 2.5);
     }
-    ctx.textBaseline = 'middle';
-    ctx.font = font(900, 22); ctx.fillStyle = '#1b1030';
-    ctx.fillText(numStr(Math.min(this.taps.length, TARGET_TAPS)), 0, -60);
+    drawLetters(ctx, 'EARLY', -W, y + 42, 12, LABEL);
+    drawLetters(ctx, 'ON TIME', 0, y + 42, 12, LABEL);
+    drawLetters(ctx, 'LATE', W, y + 42, 12, LABEL);
   }
 }
+
+const LABEL = { fill: '#fff4e0', middle: true, align: 'center', outline: 0, shadow: 0 };
 
 function median(a) {
   const s = a.slice().sort((x, y) => x - y);

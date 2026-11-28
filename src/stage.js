@@ -6,7 +6,8 @@
 
 import { Judge } from './judge.js';
 import { COUNT_IN_BEATS } from './games/base.js';
-import { font, numStr, clamp, roundRect } from './gfx.js';
+import { numStr, clamp, roundRect, circle, line, INK } from './gfx.js';
+import { drawLetters, measure } from './lettering.js';
 
 export class StageRunner {
   constructor(app) {
@@ -116,87 +117,66 @@ export class StageRunner {
   drawOverlay(ctx, view, t, beat) {
     const meta = this.Stage.meta;
     const hw = view.halfW, hh = view.halfH;
+    const col = meta.color || '#ffd23f';
     // ── title card during the preroll, then the count-in ──
     if (beat < 0.25) {
       const sinceStart = t - this.startTime;
       if (beat < -COUNT_IN_BEATS) {
-        const k = clamp(sinceStart / 0.35, 0, 1);
+        const k = clamp(sinceStart / 0.3, 0, 1);
         const out = clamp((beat + COUNT_IN_BEATS) / 0.5 + 1, 0, 1); // fades over the last half beat
-        ctx.globalAlpha = 0.86 * k * (1 - out);
-        ctx.fillStyle = '#140b26';
+        ctx.globalAlpha = 0.7 * k * (1 - out);
+        ctx.fillStyle = INK;
         ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
         ctx.globalAlpha = k * (1 - out);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = meta.color || '#ffd23f';
-        ctx.font = font(900, 64);
-        ctx.fillText(meta.title, 0, -30);
-        ctx.fillStyle = '#fff8ec';
-        ctx.font = font(800, 26);
-        ctx.fillText(meta.hint, 0, 30);
+        // a paper card, slapped on like a sticker
+        const tw = Math.max(measure(meta.title, 44), measure(meta.hint, 18)) + 70;
+        ctx.save(); ctx.rotate(-0.035); ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
+        roundRect(ctx, -tw / 2 + 6, -64 + 8, tw, 132, 22); ctx.fillStyle = INK; ctx.fill();
+        roundRect(ctx, -tw / 2, -64, tw, 132, 22); ctx.fillStyle = '#fff4e0'; ctx.fill(); line(ctx, 4);
+        drawLetters(ctx, meta.title, 0, -16, 44, { fill: col, middle: true, align: 'center' });
+        drawLetters(ctx, meta.hint, 0, 36, 18, { fill: INK, outline: 0, shadow: 0, middle: true, align: 'center' });
+        ctx.restore();
         ctx.globalAlpha = 1;
       } else {
         const inBeat = beat - Math.floor(beat);
-        const pop = 1 + 0.35 * Math.exp(-inBeat * 7);
+        const pop = 1 + 0.3 * Math.exp(-inBeat * 7);
         const b = Math.floor(beat);
         const fade = beat > -0.25 ? clamp(1 - (beat + 0.25) / 0.5, 0, 1) : 1;
         ctx.globalAlpha = fade;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = '#1b1030';
-        let txt;
-        if (b < -4) txt = 'Ready?';
-        else txt = COUNT_TXT[clamp(b + 4, 0, 3)];
-        ctx.font = font(900, (b < -4 ? 54 : 90) * pop);
         const y = -hh * 0.55;
-        ctx.strokeText(txt, 0, y);
-        ctx.fillStyle = b < -4 ? '#fff8ec' : '#ffd23f';
-        ctx.fillText(txt, 0, y);
-        // 8 count-in dots
+        if (b < -4) drawLetters(ctx, 'READY?', 0, y, 46 * pop, { fill: '#fff4e0', middle: true, align: 'center', wave: 3, phase: beat * 3 });
+        else drawLetters(ctx, COUNT_TXT[clamp(b + 4, 0, 3)], 0, y, 76 * pop, { fill: '#ffd23f', middle: true, align: 'center' });
+        // eight beads, one per count-in beat
         for (let i = 0; i < 8; i++) {
           const lit = b >= -8 + i;
-          ctx.fillStyle = lit ? '#ffd23f' : 'rgba(255,255,255,0.25)';
-          ctx.beginPath(); ctx.arc(-105 + i * 30, y + 70, lit && b === -8 + i ? 9 * pop : 8, 0, 6.2832); ctx.fill();
+          const r = lit && b === -8 + i ? 10 * pop : 9;
+          circle(ctx, -105 + i * 30, y + 62, r);
+          ctx.fillStyle = lit ? (i < 4 ? '#fff4e0' : '#ffd23f') : 'rgba(42,22,54,0.35)';
+          ctx.fill(); line(ctx, 3.5);
         }
         ctx.globalAlpha = 1;
       }
     }
-    // ── progress bar ──
+    // ── progress: a little marcher walking along the parade route ──
     const game = this.game;
     const prog = clamp(beat / game.endBeat, 0, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.fillRect(-hw, -hh, hw * 2, 6);
-    ctx.fillStyle = meta.color || '#ffd23f';
-    ctx.fillRect(-hw, -hh, hw * 2 * prog, 6);
+    const pw = Math.min(260, hw * 0.7), px = -pw / 2, py = -hh + 22;
+    roundRect(ctx, px, py - 5, pw, 10, 5); ctx.fillStyle = 'rgba(255,244,224,0.85)'; ctx.fill(); line(ctx, 3);
+    if (prog > 0) { roundRect(ctx, px, py - 5, Math.max(10, pw * prog), 10, 5); ctx.fillStyle = col; ctx.fill(); line(ctx, 3); }
+    circle(ctx, px + pw * prog, py - 2 - Math.abs(Math.sin(beat * Math.PI)) * 4, 8);
+    ctx.fillStyle = '#fff4e0'; ctx.fill(); line(ctx, 3);
     // ── combo counter (streak of Perfects) ──
     const combo = this.judge.combo;
     if (combo >= 3 && this.state !== 'done') {
       const s = 1 + this.comboPulse * 0.3;
-      const x = -hw + 24, y = -hh + 60;
       ctx.save();
-      ctx.translate(x, y); ctx.scale(s, s);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#1b1030';
-      ctx.font = font(900, 46);
+      ctx.translate(-hw + 22, -hh + 62); ctx.scale(s, s); ctx.rotate(-0.06);
       const str = numStr(combo);
-      ctx.strokeText(str, 0, 0);
-      ctx.fillStyle = combo >= 20 ? '#ff5fa2' : combo >= 10 ? '#ffd23f' : '#fff8ec';
-      ctx.fillText(str, 0, 0);
-      // measureText allocates a TextMetrics object: only measure when the number changes
-      if (this.comboW.n !== combo) { this.comboW.n = combo; this.comboW.w = ctx.measureText(str).width; }
-      const w = this.comboW.w;
-      ctx.font = font(900, 18);
-      ctx.lineWidth = 6;
-      ctx.strokeText('COMBO', w + 8, 6);
-      ctx.fillStyle = '#fff8ec';
-      ctx.fillText('COMBO', w + 8, 6);
+      const w = drawLetters(ctx, str, 0, 0, 38, { fill: combo >= 20 ? '#ff5fa2' : combo >= 10 ? '#ffd23f' : '#fff4e0', middle: true, align: 'left' });
+      drawLetters(ctx, 'COMBO', w + 10, 6, 15, { fill: '#fff4e0', middle: true, align: 'left', outline: 1.1, shadow: 0.7 });
       ctx.restore();
     }
-    if (this.autoplay) {
-      ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.font = font(900, 16); ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      roundRect(ctx, hw - 150, hh - 40, 130, 26, 13);
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText('AUTOPLAY', hw - 34, hh - 35);
-    }
+    if (this.autoplay) drawLetters(ctx, 'AUTOPLAY', hw - 20, hh - 24, 14, { fill: '#fff4e0', align: 'right', middle: true, shadow: 0 });
   }
 
   pause() {

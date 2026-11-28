@@ -6,7 +6,7 @@ import { Minigame, REST } from './base.js';
 import { pattern } from '../sequencer.js';
 import { noteToMidi } from '../audio.js';
 import { SHAPE_NOTE } from '../fx.js';
-import { action, pulse, blobPath, eyes, blinkAt, oval, circle, vgrad, clamp, lerp, shadow, hash, TAU } from '../gfx.js';
+import { action, pulse, blobPath, eyes, blinkAt, oval, circle, vgrad, clamp, lerp, shadow, hash, TAU, inked, line, roundRect, INK, poster } from '../gfx.js';
 
 // ─── Chart: [beat within bar, pitch] — the leader sings it, then you echo it ──────────
 export const CHART = [
@@ -35,21 +35,21 @@ const X_LEAD = -228, X_C1 = -78, X_C2 = 72, X_ME = 226, FLOOR = 118;
 
 export class BlobBand extends Minigame {
   static meta = {
-    id: 'blobband', title: 'Blob Band', bpm: 100, hint: 'Sing it back!', blurb: 'Call & response',
+    id: 'blobband', title: 'Blob Band', bpm: 100, hint: 'Sing it back', blurb: 'Call & response',
     color: '#ff8fae', mechanic: 'tap',
   };
 
   static comments = {
-    superb: ['The blobs want you in the band. Permanently.', 'Pitch-perfect wobbling. Encore!'],
-    flawless: 'Not one wobble out of place. The leader is weeping happy goo.',
-    ok: ['The harmony wobbled, but it held together.', 'Decent! The leader gave a tiny approving jiggle.'],
-    tryagain: ['The blobs looked at each other awkwardly.', 'That was more of a solo. Let the leader sing first, then echo.'],
+    superb: ['The leader wants you in the band.', 'Every note right where the leader left it.'],
+    flawless: 'Not one note missed. The whole stage is applauding.',
+    ok: ['A little wobbly, but the song held together.', 'The chorus covered for you a couple of times.'],
+    tryagain: ['The blobs lost the tune.', 'Let the leader finish the line, then sing it back.'],
     tags: {
-      eighth: 'The quick "la-la" pairs tripped you up. They are twice as fast as the beat.',
-      quarter: 'Even the steady notes slipped. Bob your head on every beat and sing on it.',
+      eighth: 'The quick pairs of notes tripped you up. They come twice per beat.',
+      quarter: 'Even the steady notes drifted. Bob along to the beat first.',
     },
-    rush: 'You kept jumping in early. Let the beat come to you.',
-    drag: 'You were singing a hair behind. Breathe in before each note.',
+    rush: 'You kept coming in early. Let the beat arrive.',
+    drag: 'You sang a little late each time. Breathe in before the note.',
   };
 
   constructor(env, opts) {
@@ -190,24 +190,27 @@ export class BlobBand extends Minigame {
 
   // ─── Static art for menus ────────────────────────────────────────────────────
   static drawMascot(ctx, x, y, s, beat, t, bob) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    shadow(ctx, 0, 0, 56, 10, 0.25);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * 1.55, s * 1.55);
     const open = Math.max(0, Math.sin(beat * Math.PI)) * 0.6;
     drawBlob(ctx, 0, 0, 104, 118, PAL.me, PAL.meDark, 0, bob, open, 0.3, blinkAt(t, 4), 0, 'bow');
     ctx.restore();
   }
 
+  /** Stage-card poster: the leader sings, you listen. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    const g = vgrad(ctx, 0, h, [0, PAL.bgTop, 1, PAL.bgBot]);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = PAL.floor; ctx.fillRect(0, h * 0.78, w, h * 0.22);
-    ctx.fillStyle = PAL.curtain; ctx.fillRect(0, 0, w * 0.08, h); ctx.fillRect(w * 0.92, 0, w * 0.08, h);
-    ctx.translate(w / 2, h * 0.8); ctx.scale(h / 330, h / 330);
-    drawBlob(ctx, -250, 0, 128, 150, PAL.leader, PAL.leaderDark, 0.3, 0, 0.9, 1, 0, 0, 'crown');
-    drawBlob(ctx, -80, 0, 108, 122, PAL.c1, PAL.c1Dark, 0, 0, 0, 0.5, 0, 0, 'curl');
-    drawBlob(ctx, 70, 0, 104, 118, PAL.c2, PAL.c2Dark, 0, 0, 0, 0.5, 0, 0, 'freckle');
-    drawBlob(ctx, 235, 0, 112, 128, PAL.me, PAL.meDark, 0, 0, 0, -1, 0, 1, 'bow');
+    poster(ctx, w, h, '#ffb48c', '#ff8fae', '#fff4e0');
+    ctx.fillStyle = PAL.floor; ctx.fillRect(0, h * 0.8, w, h * 0.2);
+    ctx.fillStyle = INK; ctx.fillRect(0, h * 0.8 - 2, w, 4);
+    ctx.translate(w / 2, h * 0.82); ctx.scale(h / 250, h / 250);
+    drawBlob(ctx, -120, 0, 150, 175, PAL.leader, PAL.leaderDark, 0.4, 0, 0.95, 0.6, 0, 0.5, 'crown');
+    drawBlob(ctx, 130, 0, 128, 145, PAL.me, PAL.meDark, -0.2, 0, 0, -1, 0, 0, 'bow');
+    ctx.fillStyle = INK;
+    for (let i = 0; i < 3; i++) { // three sung notes drifting toward you
+      const nx = -20 + i * 50, ny = -170 + Math.sin(i * 1.7) * 18;
+      ctx.beginPath(); ctx.ellipse(nx, ny, 10, 7.5, -0.4, 0, 6.2832); ctx.fill();
+      ctx.fillRect(nx + 6.5, ny - 30, 3.5, 30); ctx.fillRect(nx + 6.5, ny - 30, 13, 4.5);
+    }
     ctx.restore();
   }
 }
@@ -222,32 +225,28 @@ function drawBlob(ctx, x, y, w, h, color, dark, act, bob, open, look, blink, moo
   const sx = 1 - act * 0.1 + bob * 0.05;
   const W = w * sx, H = h * sy;
   shadow(ctx, x, y + 2, W * 0.55, 9, 0.2);
-  // body
-  ctx.fillStyle = dark;
-  blobPath(ctx, x, y, W, H); ctx.fill();
-  ctx.fillStyle = color;
-  blobPath(ctx, x - W * 0.03, y - H * 0.04, W * 0.92, H * 0.95); ctx.fill();
-  // shine
-  ctx.globalAlpha = 0.45; ctx.fillStyle = '#ffffff';
-  oval(ctx, x - W * 0.2, y - H * 0.72, W * 0.1, H * 0.12, -0.5); ctx.fill();
-  ctx.globalAlpha = 1;
-  // decorations
+  // decorations that sit behind the head
+  if (deco === 'curl') {
+    ctx.beginPath(); ctx.arc(x + 6, y - H - 8, 10, Math.PI * 0.6, Math.PI * 2.1);
+    ctx.strokeStyle = INK; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = 4.5; ctx.stroke();
+  }
+  // body: flat colour, ink outline, one glint — the house style
+  blobPath(ctx, x, y, W, H); inked(ctx, color);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  oval(ctx, x - W * 0.24, y - H * 0.74, W * 0.06, H * 0.09, -0.5); ctx.fill();
   if (deco === 'crown') {
     const cy = y - H - 2;
-    ctx.fillStyle = PAL.gold;
     ctx.beginPath();
     ctx.moveTo(x - 24, cy + 6); ctx.lineTo(x - 26, cy - 18); ctx.lineTo(x - 12, cy - 6); ctx.lineTo(x, cy - 24);
-    ctx.lineTo(x + 12, cy - 6); ctx.lineTo(x + 26, cy - 18); ctx.lineTo(x + 24, cy + 6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff3d6e'; circle(ctx, x, cy - 6, 4); ctx.fill();
+    ctx.lineTo(x + 12, cy - 6); ctx.lineTo(x + 26, cy - 18); ctx.lineTo(x + 24, cy + 6); ctx.closePath();
+    inked(ctx, PAL.gold, 3.5);
+    circle(ctx, x, cy - 4, 4); inked(ctx, '#ff3d6e', 2.5);
   } else if (deco === 'bow') {
     const by = y - H + 4;
-    ctx.fillStyle = PAL.bow;
-    ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x - 26, by - 16); ctx.lineTo(x - 24, by + 12); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + 26, by - 16); ctx.lineTo(x + 24, by + 12); ctx.closePath(); ctx.fill();
-    circle(ctx, x, by, 7); ctx.fill();
-  } else if (deco === 'curl') {
-    ctx.strokeStyle = dark; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(x + 6, y - H - 8, 10, Math.PI * 0.6, Math.PI * 2.1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x - 26, by - 16); ctx.lineTo(x - 24, by + 12); ctx.closePath(); inked(ctx, PAL.bow, 3.5);
+    ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + 26, by - 16); ctx.lineTo(x + 24, by + 12); ctx.closePath(); inked(ctx, PAL.bow, 3.5);
+    circle(ctx, x, by, 7); inked(ctx, PAL.bow, 3.5);
   }
   // face
   const ey = y - H * 0.6;
@@ -291,8 +290,7 @@ function drawBackdrop(ctx, hw, hh, beat) {
     const x = i * 46;
     if (x < -hw || x > hw) continue;
     const on = ((i + Math.floor(beat * 2)) & 1) === 0;
-    ctx.fillStyle = on ? '#fff3b0' : '#c97a5a';
-    circle(ctx, x, y, on ? 7 : 5); ctx.fill();
+    circle(ctx, x, y, 7); inked(ctx, on ? '#fff3b0' : '#c97a5a', 3);
   }
   // back wall stripes
   ctx.globalAlpha = 0.12; ctx.fillStyle = '#ffffff';
@@ -322,10 +320,8 @@ function drawFloor(ctx, hw, hh) {
   ctx.fillStyle = '#2a1638';
   ctx.fillRect(-hw, FLOOR + 106, hw * 2, hh);
   // footlights
-  for (let x = -300; x <= 300; x += 100) {
-    ctx.fillStyle = '#ffe37a';
-    oval(ctx, x, FLOOR + 92, 16, 7); ctx.fill();
-  }
+  ctx.fillStyle = INK; ctx.fillRect(-hw, FLOOR - 12, hw * 2, 4); ctx.fillRect(-hw, FLOOR + 90, hw * 2, 4);
+  for (let x = -300; x <= 300; x += 100) { oval(ctx, x, FLOOR + 92, 16, 7); inked(ctx, '#ffe37a', 3); }
 }
 
 /** Rows of silhouetted fans in front of the stage, bobbing on the beat. */
@@ -349,11 +345,14 @@ function drawAudience(ctx, hw, hh, beat) {
         ctx.strokeStyle = '#6b3a7d'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(x, yy, r - 2, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
       }
-      if (hash(id + 7) > 0.84) { // a raised arm waving a glow stick
+      if (hash(id + 7) > 0.84) { // a raised arm waving a light stick
+        const glow = STICK[Math.floor(hash(id + 9) * STICK.length)];
         ctx.save(); ctx.translate(x + r * 0.7, yy - r * 0.2); ctx.rotate(Math.sin(beat * Math.PI) * 0.35);
-        ctx.fillRect(-5, -r * 1.7, 10, r * 1.8);
-        ctx.fillStyle = '#ffe66b'; ctx.globalAlpha = 0.35; circle(ctx, 0, -r * 2.1, 14); ctx.fill();
-        ctx.globalAlpha = 1; ctx.fillRect(-4, -r * 2.5, 8, 22);
+        ctx.fillRect(-5, -r * 1.5, 10, r * 1.6);
+        ctx.globalAlpha = 0.28; ctx.fillStyle = glow; circle(ctx, 0, -r * 2.3, 20); ctx.fill();
+        ctx.globalAlpha = 1;
+        roundRect(ctx, -5, -r * 2.9, 10, 30, 5); ctx.fillStyle = glow; ctx.fill(); line(ctx, 3);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-1.5, -r * 2.9 + 5, 3, 16);
         ctx.restore();
         ctx.fillStyle = AUD[row % AUD.length];
       }
@@ -361,6 +360,7 @@ function drawAudience(ctx, hw, hh, beat) {
   }
 }
 const AUD = ['#3a1d4f', '#311842', '#281336'];
+const STICK = ['#ff5fa2', '#3ee0b5', '#ffd23f', '#5cc8ff'];
 
 function drawCurtains(ctx, hw, hh, beat) {
   const sway = Math.sin(beat * Math.PI * 0.5) * 4;
@@ -373,7 +373,7 @@ function drawCurtains(ctx, hw, hh, beat) {
     ctx.lineTo(edge - s * 10, -hh);
     ctx.quadraticCurveTo(edge + s * 30 + sway, FLOOR * 0.2, edge + s * 8, hh);
     ctx.lineTo(outer, hh);
-    ctx.closePath(); ctx.fill();
+    ctx.closePath(); ctx.fill(); line(ctx, 5);
     ctx.strokeStyle = PAL.curtainDark; ctx.lineWidth = 6;
     for (let k = 1; k < 4; k++) {
       const fx = edge + s * k * 28;
@@ -383,9 +383,11 @@ function drawCurtains(ctx, hw, hh, beat) {
   // valance with scallops
   ctx.fillStyle = PAL.curtain;
   ctx.fillRect(-hw, -hh, hw * 2, 40);
-  for (let x = -hw; x < hw + 40; x += 60) { circle(ctx, x + 30, -hh + 40, 30); ctx.fill(); }
+  for (let x = -hw - 30; x < hw + 40; x += 60) { circle(ctx, x + 30, -hh + 40, 30); ctx.fill(); line(ctx, 4); }
+  ctx.fillRect(-hw, -hh, hw * 2, 40);
   ctx.fillStyle = PAL.gold;
-  ctx.fillRect(-hw, -hh + 36, hw * 2, 5);
+  ctx.fillRect(-hw, -hh + 34, hw * 2, 6);
+  ctx.fillStyle = INK; ctx.fillRect(-hw, -hh + 32, hw * 2, 2.5); ctx.fillRect(-hw, -hh + 40, hw * 2, 2.5);
   void lerp; void TAU;
 }
 

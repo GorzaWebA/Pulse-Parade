@@ -90,6 +90,38 @@ const hideAutoTag = () => {
     await shot(page, 'results');
     await page.close();
   })());
+  // README decorations cut from the game itself: banner, play button, medals, lettering
+  jobs.push((async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await page.goto(BASE + '?test');
+    await page.addStyleTag({ content: '.start-cta, .start-sub { display: none !important; }' });
+    await page.waitForTimeout(1400);
+    await page.screenshot({ path: path.join(OUT, 'banner.jpg'), type: 'jpeg', quality: Q, clip: { x: 0, y: 110, width: 1280, height: 520 } });
+    // a real game button and the medal art, rendered by the game's own code
+    await page.evaluate(async () => {
+      const { setLetters, lettersSVG } = await import('/src/lettering.js');
+      const box = document.createElement('div');
+      box.id = 'kit';
+      box.style.cssText = 'position:fixed;left:20px;top:20px;display:flex;gap:30px;align-items:center;padding:16px;z-index:99;pointer-events:none';
+      const b = document.createElement('span');
+      b.className = 'btn primary big'; b.id = 'kit-play';
+      setLetters(b, 'Play in your browser', 20, { fill: '#2a1636', outline: 0, shadow: 0, weight: 2.5 });
+      box.appendChild(b);
+      document.getElementById('ui').appendChild(box);
+      void lettersSVG;
+    });
+    const btn = await page.$('#kit-play');
+    await btn.screenshot({ path: path.join(OUT, 'play-button.png'), omitBackground: true });
+    await page.close();
+  })());
+  jobs.push((async () => {
+    const page = await browser.newPage({ viewport: { width: 1240, height: 470 } });
+    await page.goto(BASE + 'tests/lettering.html');
+    await page.waitForFunction(() => window.__done);
+    const cv = await page.$('#c');
+    await cv.screenshot({ path: path.join(OUT, 'lettering.jpg'), type: 'jpeg', quality: Q });
+    await page.close();
+  })());
   await Promise.all(jobs);
   await browser.close();
   server.close();

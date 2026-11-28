@@ -5,7 +5,8 @@
 import { Minigame, REST, T3 } from './base.js';
 import { pattern } from '../sequencer.js';
 import { SHAPE_DOT, SHAPE_CONFETTI } from '../fx.js';
-import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, roundRect, shadow, easeIn } from '../gfx.js';
+import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, roundRect, shadow, easeIn, inked, line, INK, poster } from '../gfx.js';
+import { drawLetters } from '../lettering.js';
 
 // ─── Chart: chop beats within the bar (dumplings drop one bar earlier) ─────────────
 export const CHART = [
@@ -37,19 +38,19 @@ const CHEF_X = 262;
 
 export class DumplingLine extends Minigame {
   static meta = {
-    id: 'dumpling', title: 'Dumpling Line', bpm: 120, hint: 'Chop at the blade!', blurb: 'Conveyor & swing',
+    id: 'dumpling', title: 'Dumpling Line', bpm: 120, hint: 'Chop at the blade', blurb: 'Conveyor & swing',
     color: '#2a9d8f', mechanic: 'tap',
   };
 
   static comments = {
-    superb: ['Every dumpling perfectly halved. Chef Momo bows deeply.', 'A feast! The kitchen runs on your rhythm now.'],
-    flawless: 'Zero dumplings on the floor. Bao is crying tears of broth.',
-    ok: ['A few lopsided dumplings, but dinner is served.', 'The line kept moving. Chef nods, mostly approving.'],
-    tryagain: ['Dumplings everywhere except the plate.', 'Listen to the plops: they drop in the same rhythm you chop.'],
+    superb: ['Every dumpling cut clean. Chef Momo is impressed.', 'Dinner service ran on your beat tonight.'],
+    flawless: 'Nothing hit the floor. Bao is very proud.',
+    ok: ['A few lopsided dumplings, but dinner is served.', 'The line kept moving. Chef nods.'],
+    tryagain: ['More dumplings in the bin than on the plate.', 'Listen to the plops. They drop in the same rhythm you chop.'],
     tags: {
-      swing: 'The swing section bounced away from you. Think "LONG-short, LONG-short".',
-      eighth: 'The quick double-chops caught you. They come twice as fast as the beat.',
-      rush: 'The non-stop rush overwhelmed you. Chop what reaches the blade, ignore the new drops.',
+      swing: 'The swing section got away. Think long-short, long-short.',
+      eighth: 'The quick double chops caught you. They come twice per beat.',
+      rush: 'The non-stop rush was a lot. Chop what reaches the blade and ignore the new drops.',
     },
   };
 
@@ -177,24 +178,25 @@ export class DumplingLine extends Minigame {
   }
 
   static drawMascot(ctx, x, y, s, beat, t, bob) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.75, s * 0.75);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * 0.9, s * 0.9);
     shadow(ctx, 0, 0, 60, 10, 0.25);
     const f = beat - Math.floor(beat);
     drawChef(ctx, 0, 0, f > 0.6 ? (f - 0.6) / 0.4 : 0, f < 0.25 ? 1 - f / 0.25 : 0, '', blinkAt(t, 5), bob, true);
     ctx.restore();
   }
 
+  /** Stage-card poster: Chef Momo winds up over a line of dumplings. */
   static drawThumb(ctx, w, h) {
     ctx.save();
-    ctx.fillStyle = vgrad(ctx, 0, h, [0, PAL.wallTop, 1, PAL.wallBot]); ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h * 0.42); ctx.scale(h / 470, h / 470);
-    drawKitchen(ctx, 420, 240, 0, false, false);
-    drawBelt(ctx, 420, 240, 0);
-    drawDumpling(ctx, -220, BELT_Y, 0, 1, 0, false, 0);
-    drawDumpling(ctx, -90, BELT_Y, 0, 1, 0, false, 1);
-    drawDumpling(ctx, 40, BELT_Y, 0, 1, 0, false, 2);
-    drawChute(ctx, 0, null, -1);
-    drawChef(ctx, CHEF_X, BELT_Y, 1, 0, '', 0, 0);
+    poster(ctx, w, h, '#3fb5a3', '#2a9d8f', '#fff4e0');
+    ctx.fillStyle = PAL.counter; ctx.fillRect(0, h * 0.8, w, h * 0.2);
+    ctx.fillStyle = INK; ctx.fillRect(0, h * 0.8 - 2, w, 4);
+    ctx.translate(w / 2, h * 0.8); ctx.scale(h / 340, h / 340);
+    roundRect(ctx, -270, -30, 380, 26, 13); inked(ctx, PAL.belt, 4);
+    drawDumpling(ctx, -220, -30, 0, 1.1, 0, false, 0);
+    drawDumpling(ctx, -130, -30, 0, 1.1, 0, false, 1);
+    drawDumpling(ctx, -40, -30, 0, 1.1, 0, false, 2);
+    drawChef(ctx, 160, -64, 1, 0, 'perfect', 0, 0);
     ctx.restore();
   }
 }
@@ -205,51 +207,48 @@ function drawKitchen(ctx, hw, hh, beat, swing, rush) {
   ctx.fillStyle = PAL.tile;
   for (let x = -hw - ((hw + 1000) % 48); x < hw; x += 48) ctx.fillRect(x, -hh, 2, BELT_Y + hh);
   for (let y = -hh; y < BELT_Y; y += 48) ctx.fillRect(-hw, y, hw * 2, 2);
-  // shelf with jars
-  ctx.fillStyle = PAL.counter; ctx.fillRect(-hw, -150, hw * 2, 10);
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 90 + 20;
-    if (x < -hw || x > hw) continue;
-    ctx.fillStyle = i & 1 ? '#f4a261' : '#e9c46a';
-    roundRect(ctx, x - 16, -196, 32, 46, 8); ctx.fill();
-    ctx.fillStyle = '#264653'; ctx.fillRect(x - 18, -204, 36, 10);
-  }
-  // lanterns swinging on the beat
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 150, swingA = Math.sin(beat * Math.PI) * 0.12;
-    const glow = 0.25 + 0.35 * pulse(beat, 4) + (swing ? 0.25 : 0);
+  // three paper lanterns, swinging on the beat and glowing brighter in the swing section
+  for (let i = -1; i <= 1; i++) {
+    const x = i * 230 + 30, swingA = Math.sin(beat * Math.PI + i) * 0.1;
+    const glow = 0.22 + 0.3 * pulse(beat, 4) + (swing ? 0.25 : 0);
     ctx.save(); ctx.translate(x, -hh); ctx.rotate(swingA);
-    const len = hh - 230;
-    ctx.fillStyle = '#3a2a22'; ctx.fillRect(-1.5, 0, 3, len);
-    ctx.globalAlpha = glow; ctx.fillStyle = PAL.lanternGlow; circle(ctx, 0, len + 22, 46); ctx.fill();
-    ctx.globalAlpha = 1; ctx.fillStyle = PAL.lantern;
-    oval(ctx, 0, len + 22, 22, 26); ctx.fill();
-    ctx.fillStyle = '#ffd23f'; ctx.fillRect(-12, len - 4, 24, 5); ctx.fillRect(-12, len + 44, 24, 5);
+    const len = Math.max(40, hh - 250);
+    ctx.fillStyle = INK; ctx.fillRect(-1.5, 0, 3, len);
+    ctx.globalAlpha = glow; ctx.fillStyle = PAL.lanternGlow; circle(ctx, 0, len + 24, 52); ctx.fill();
+    ctx.globalAlpha = 1;
+    oval(ctx, 0, len + 24, 24, 28); inked(ctx, swing ? '#ff7a3d' : PAL.lantern, 4);
+    ctx.strokeStyle = 'rgba(42,22,54,0.35)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(0, len + 24, 12, 27, 0, 0, 6.2832); ctx.stroke();
+    roundRect(ctx, -12, len - 6, 24, 8, 3); inked(ctx, '#ffd23f', 3);
+    roundRect(ctx, -12, len + 46, 24, 8, 3); inked(ctx, '#ffd23f', 3);
     ctx.restore();
   }
-  // neon sign
+  // the chalkboard: it announces each section in chalk
   ctx.save();
-  ctx.translate(-20, -50);
-  ctx.globalAlpha = swing ? 1 : rush ? 0.9 : 0.35;
-  const signCol = swing ? PAL.sign : rush ? '#ffd23f' : '#ffffff';
-  ctx.strokeStyle = signCol; ctx.lineWidth = 4;
-  roundRect(ctx, -70, -26, 140, 52, 14); ctx.stroke();
-  ctx.fillStyle = signCol;
-  ctx.font = '900 24px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(swing ? 'SWING!' : rush ? 'RUSH!' : 'OPEN', 0, 2);
+  ctx.translate(-40, -78); ctx.rotate(-0.025);
+  roundRect(ctx, -104, -44, 208, 88, 10); inked(ctx, '#8a5a3a', 4.5);
+  roundRect(ctx, -92, -33, 184, 66, 6); ctx.fillStyle = '#2f4a3f'; ctx.fill(); line(ctx, 3);
+  const word = swing ? 'SWING!' : rush ? 'RUSH!' : 'DUMPLINGS';
+  drawLetters(ctx, word, 0, -4, swing || rush ? 28 : 21, CHALK);
+  CHALK2.fill = swing ? '#ffb3d1' : rush ? '#ffe37a' : '#bfe8d6';
+  drawLetters(ctx, swing ? 'LONG-SHORT' : rush ? 'NO STOPPING' : 'FRESH DAILY', 0, 22, 9, CHALK2);
   ctx.restore();
   // counter
   ctx.fillStyle = PAL.counterTop; ctx.fillRect(-hw, BELT_Y + 34, hw * 2, 14);
   ctx.fillStyle = PAL.counter; ctx.fillRect(-hw, BELT_Y + 48, hw * 2, hh);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillStyle = INK; ctx.fillRect(-hw, BELT_Y + 32, hw * 2, 3.5); ctx.fillRect(-hw, BELT_Y + 47, hw * 2, 3);
+  ctx.fillStyle = 'rgba(42,22,54,0.18)';
   for (let x = -hw - ((hw + 1000) % 120); x < hw; x += 120) ctx.fillRect(x, BELT_Y + 60, 4, hh);
 }
+const CHALK = { fill: '#fff4e0', outline: 0, shadow: 0, middle: true, align: 'center', weight: 2 };
+const CHALK2 = { fill: '#bfe8d6', outline: 0, shadow: 0, middle: true, align: 'center', weight: 2 };
 
 function drawBelt(ctx, hw, hh, beat) {
   const L = DROP_X - 50, R = BLADE_X + 140;
-  ctx.fillStyle = PAL.belt;
-  roundRect(ctx, L, BELT_Y, R - L, 30, 15); ctx.fill();
+  // legs first, so the belt sits on them
+  roundRect(ctx, L + 28, BELT_Y + 24, 12, 26, 3); inked(ctx, '#3b3f4a', 3);
+  roundRect(ctx, R - 40, BELT_Y + 24, 12, 26, 3); inked(ctx, '#3b3f4a', 3);
+  roundRect(ctx, L, BELT_Y, R - L, 30, 15); ctx.fillStyle = PAL.belt; ctx.fill();
   // moving tread lines (belt speed = PPB per beat)
   ctx.save();
   ctx.beginPath(); ctx.rect(L + 12, BELT_Y + 2, R - L - 24, 26); ctx.clip();
@@ -257,55 +256,64 @@ function drawBelt(ctx, hw, hh, beat) {
   const step = 34, off = ((beat * PPB) % step + step) % step;
   for (let x = L - step + off; x < R; x += step) ctx.fillRect(x, BELT_Y + 2, 6, 26);
   ctx.restore();
-  ctx.fillStyle = PAL.roller;
-  circle(ctx, L + 15, BELT_Y + 15, 11); ctx.fill(); circle(ctx, R - 15, BELT_Y + 15, 11); ctx.fill();
-  // legs
-  ctx.fillStyle = '#2b2e36';
-  ctx.fillRect(L + 30, BELT_Y + 30, 10, 20); ctx.fillRect(R - 40, BELT_Y + 30, 10, 20);
-  // bin for the ones that get away
-  ctx.fillStyle = PAL.bin;
-  roundRect(ctx, BLADE_X + 150, BELT_Y + 60, 90, 80, 10); ctx.fill();
-  ctx.fillStyle = '#54402f'; ctx.fillRect(BLADE_X + 144, BELT_Y + 56, 102, 12);
+  roundRect(ctx, L, BELT_Y, R - L, 30, 15); line(ctx, 4.5);
+  circle(ctx, L + 15, BELT_Y + 15, 10); inked(ctx, PAL.roller, 3.5);
+  circle(ctx, R - 15, BELT_Y + 15, 10); inked(ctx, PAL.roller, 3.5);
+  // a bin for the ones that get away
+  roundRect(ctx, BLADE_X + 150, BELT_Y + 60, 90, 80, 10); inked(ctx, PAL.bin, 4);
+  roundRect(ctx, BLADE_X + 144, BELT_Y + 54, 102, 14, 5); inked(ctx, '#7a5a42', 4);
   void hh; void hw;
 }
 
+/** A tall bamboo steamer that feeds the belt; Bao the bun rides on its lid. */
 function drawChute(ctx, beat, drops, idx) {
   const x = DROP_X;
-  ctx.fillStyle = '#c98d52';
-  ctx.beginPath(); ctx.moveTo(x - 44, -120); ctx.lineTo(x + 44, -120); ctx.lineTo(x + 28, -40); ctx.lineTo(x - 28, -40); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#a8703d'; ctx.fillRect(x - 46, -124, 92, 12); ctx.fillRect(x - 30, -48, 60, 8);
-  // Bao the bun sits on top and pushes on every drop
+  // wall bracket holding the steamer up
+  ctx.beginPath(); ctx.moveTo(x - 120, -60); ctx.lineTo(x - 40, -60); ctx.lineTo(x - 40, -40);
+  ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 5; ctx.stroke();
+  roundRect(ctx, x - 64, -34, 128, 10, 4); inked(ctx, '#9aa3b5', 3.5);
+  for (let k = 0; k < 3; k++) {
+    const y = -112 + k * 26;
+    roundRect(ctx, x - 46, y, 92, 26, 7); inked(ctx, k & 1 ? '#d9a35f' : '#e8b872', 4);
+    ctx.fillStyle = 'rgba(42,22,54,0.3)'; ctx.fillRect(x - 40, y + 11, 80, 3);
+  }
+  roundRect(ctx, x - 26, -34, 52, 14, 5); inked(ctx, '#c98d52', 4); // spout
+  // steam
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  for (let i = 0; i < 3; i++) {
+    const k = (((beat * 0.5 + i / 3) % 1) + 1) % 1; // beats are negative during the count-in
+    circle(ctx, x + 50 + Math.sin(k * 6 + i) * 6, -100 - k * 70, 6 + k * 8); ctx.fill();
+  }
+  // Bao pushes on every drop
   let push = 0;
   if (drops && idx >= 0) {
     const d = beat - drops[idx].beat; // negative: about to land
     push = action(d + 0.3, 0.15, 0.4);
   }
-  const by = -124 - 2 + push * 6;
-  const sx = 1 - push * 0.12, sy = 1 + push * 0.14;
-  ctx.save(); ctx.translate(x, by); ctx.scale(sx, sy);
-  ctx.fillStyle = PAL.baoDark; oval(ctx, 0, -26, 40, 30); ctx.fill();
-  ctx.fillStyle = PAL.bao; oval(ctx, -2, -29, 37, 27); ctx.fill();
-  ctx.strokeStyle = PAL.pleat; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(0, -52, 7, 0, Math.PI * 1.5); ctx.stroke();
-  eyes(ctx, 0, -28, 11, 5, -0.6, 0, push > 0.3, PAL.ink);
-  ctx.fillStyle = '#ffb3a7'; oval(ctx, -20, -18, 6, 3.5); ctx.fill(); oval(ctx, 20, -18, 6, 3.5); ctx.fill();
+  const by = -114 + push * 6;
+  ctx.save(); ctx.translate(x, by); ctx.scale(1 - push * 0.12, 1 + push * 0.14);
+  ctx.beginPath(); ctx.ellipse(0, -26, 40, 30, 0, Math.PI, 0); ctx.lineTo(40, -6); ctx.quadraticCurveTo(0, 2, -40, -6); ctx.closePath();
+  inked(ctx, PAL.bao);
+  ctx.strokeStyle = PAL.pleat; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, -46, 7, 0, Math.PI * 1.5); ctx.stroke();
+  eyes(ctx, 0, -26, 12, 5.5, -0.6, 0, push > 0.3);
+  ctx.fillStyle = '#ffb3a7'; oval(ctx, -22, -16, 6, 3.5); ctx.fill(); oval(ctx, 22, -16, 6, 3.5); ctx.fill();
   ctx.restore();
 }
 
 function drawDumpling(ctx, x, y, rot, scale, squash, sad, seed) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(scale * (1 + squash), scale * (1 - squash));
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; oval(ctx, 0, 0, 30, 5); ctx.fill();
-  ctx.fillStyle = PAL.doughDark;
-  ctx.beginPath(); ctx.moveTo(-34, 0); ctx.bezierCurveTo(-34, -40, 34, -40, 34, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PAL.dough;
-  ctx.beginPath(); ctx.moveTo(-31, -2); ctx.bezierCurveTo(-31, -36, 31, -36, 31, -2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(42,22,54,0.2)'; oval(ctx, 0, 1, 30, 5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-34, 0); ctx.bezierCurveTo(-34, -42, 34, -42, 34, 0); ctx.closePath();
+  inked(ctx, PAL.dough, 3.5);
   // pleats along the top seam
   ctx.strokeStyle = PAL.pleat; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9, -30 + Math.abs(i) * 2); ctx.lineTo(i * 9 + 3, -20 + Math.abs(i) * 2); ctx.stroke(); }
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9, -31 + Math.abs(i) * 2); ctx.lineTo(i * 9 + 3, -21 + Math.abs(i) * 2); ctx.stroke(); }
   // face
-  ctx.fillStyle = PAL.ink;
-  circle(ctx, -9, -11, 2.6); ctx.fill(); circle(ctx, 9, -11, 2.6); ctx.fill();
-  ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2;
+  ctx.fillStyle = INK;
+  oval(ctx, -9, -11, 2.4, 3.2); ctx.fill(); oval(ctx, 9, -11, 2.4, 3.2); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
   ctx.beginPath();
   if (sad) ctx.arc(0, -2, 4, Math.PI * 1.15, Math.PI * 1.85); else ctx.arc(0, -8, 4, Math.PI * 0.15, Math.PI * 0.85);
   ctx.stroke();
@@ -315,13 +323,11 @@ function drawDumpling(ctx, x, y, rot, scale, squash, sad, seed) {
 
 function drawHalf(ctx, x, y, rot, side, scale) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(scale, scale);
-  ctx.fillStyle = PAL.doughDark;
   ctx.beginPath();
-  if (side < 0) { ctx.moveTo(-34, 0); ctx.bezierCurveTo(-34, -40, 0, -36, 0, -30); ctx.lineTo(0, 0); }
-  else { ctx.moveTo(34, 0); ctx.bezierCurveTo(34, -40, 0, -36, 0, -30); ctx.lineTo(0, 0); }
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#e07a5f'; // filling
-  ctx.fillRect(side < 0 ? -6 : 0, -26, 6, 24);
+  if (side < 0) { ctx.moveTo(-34, 0); ctx.bezierCurveTo(-34, -42, 0, -38, 0, -31); ctx.lineTo(0, 0); }
+  else { ctx.moveTo(34, 0); ctx.bezierCurveTo(34, -42, 0, -38, 0, -31); ctx.lineTo(0, 0); }
+  ctx.closePath(); inked(ctx, PAL.dough, 3.5);
+  roundRect(ctx, side < 0 ? -8 : 1, -26, 7, 24, 3); inked(ctx, '#e07a5f', 2.5); // filling
   ctx.restore();
 }
 
@@ -330,37 +336,42 @@ function drawChef(ctx, x, belt, raise, chop, grade, blink, bob, mascot) {
   const sq = bob * 0.04 + chop * 0.06;
   ctx.save(); ctx.translate(x, baseY); ctx.scale(1 + sq, 1 - sq);
   // body
-  ctx.fillStyle = PAL.chefShade; oval(ctx, 0, -70, 62, 72); ctx.fill();
-  ctx.fillStyle = PAL.chef; oval(ctx, -4, -74, 56, 66); ctx.fill();
-  ctx.fillStyle = '#e63946'; ctx.fillRect(-30, -96, 60, 8); // neckerchief
+  oval(ctx, 0, -70, 60, 70); inked(ctx, PAL.chef);
+  ctx.fillStyle = 'rgba(42,22,54,0.18)';
+  for (let k = 0; k < 2; k++) { circle(ctx, 12, -88 + k * 28, 4); ctx.fill(); }
+  roundRect(ctx, -30, -100, 60, 12, 5); inked(ctx, '#e63946', 3.5); // neckerchief
   // head
   const hy = -150 - raise * 4 + chop * 8;
-  ctx.fillStyle = PAL.skinDark; circle(ctx, 0, hy, 44); ctx.fill();
-  ctx.fillStyle = PAL.skin; circle(ctx, -3, hy - 2, 41); ctx.fill();
+  circle(ctx, 0, hy, 42); inked(ctx, PAL.skin);
   // toque
-  ctx.fillStyle = PAL.chef;
-  ctx.fillRect(-32, hy - 70, 64, 34);
-  circle(ctx, -22, hy - 74, 20); ctx.fill(); circle(ctx, 0, hy - 84, 24); ctx.fill(); circle(ctx, 22, hy - 74, 20); ctx.fill();
-  ctx.fillStyle = PAL.chefShade; ctx.fillRect(-32, hy - 44, 64, 8);
+  ctx.beginPath();
+  ctx.moveTo(-30, hy - 38); ctx.lineTo(-30, hy - 66);
+  ctx.arc(-18, hy - 76, 18, Math.PI * 0.95, Math.PI * 1.75);
+  ctx.arc(2, hy - 86, 22, Math.PI * 1.15, Math.PI * 1.9);
+  ctx.arc(20, hy - 74, 18, Math.PI * 1.35, Math.PI * 0.1);
+  ctx.lineTo(30, hy - 38); ctx.closePath();
+  inked(ctx, PAL.chef);
+  ctx.strokeStyle = 'rgba(42,22,54,0.35)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-28, hy - 46); ctx.lineTo(28, hy - 46); ctx.stroke();
   // face
   const happy = grade === 'perfect';
-  eyes(ctx, -6, hy - 8, 15, 7, -1, grade === 'stray' ? 0.5 : blink, happy, PAL.ink);
-  ctx.fillStyle = PAL.stache;
-  ctx.beginPath(); ctx.ellipse(-20, hy + 14, 18, 8, 0.25, 0, 6.2832); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(8, hy + 14, 18, 8, -0.25, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = '#ff9f9f'; oval(ctx, -34, hy + 2, 7, 4); ctx.fill(); oval(ctx, 22, hy + 2, 7, 4); ctx.fill();
+  eyes(ctx, -6, hy - 8, 15, 7, -1, grade === 'stray' ? 0.5 : blink, happy);
+  ctx.beginPath(); ctx.ellipse(-19, hy + 14, 17, 8, 0.25, 0, 6.2832); inked(ctx, PAL.stache, 3);
+  ctx.beginPath(); ctx.ellipse(7, hy + 14, 17, 8, -0.25, 0, 6.2832); inked(ctx, PAL.stache, 3);
+  ctx.fillStyle = '#ff9f9f'; oval(ctx, -34, hy + 2, 7, 4); ctx.fill(); oval(ctx, 24, hy + 2, 7, 4); ctx.fill();
   ctx.restore();
   // arm + cleaver: pivot at the shoulder; raised = wind-up, chop = slammed onto the belt
   const sx = x - 40, sy = baseY - 110;
   const ang = -0.2 - raise * 0.9 + chop * 1.5;
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
-  ctx.strokeStyle = PAL.chef; ctx.lineWidth = 18; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-56, 6); ctx.stroke();
-  ctx.fillStyle = PAL.skin; circle(ctx, -60, 6, 11); ctx.fill();
-  ctx.fillStyle = PAL.handle; roundRect(ctx, -100, 0, 40, 12, 5); ctx.fill();
-  ctx.fillStyle = PAL.cleaver; roundRect(ctx, -150, -14, 58, 52, 6); ctx.fill();
-  ctx.fillStyle = PAL.cleaverEdge; ctx.fillRect(-150, 32, 58, 5);
-  ctx.fillStyle = '#9aa3b5'; circle(ctx, -136, -2, 4); ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-56, 6);
+  ctx.strokeStyle = INK; ctx.lineWidth = 25; ctx.stroke(); ctx.strokeStyle = PAL.chef; ctx.lineWidth = 17; ctx.stroke();
+  roundRect(ctx, -100, 0, 40, 12, 5); inked(ctx, PAL.handle, 3);
+  circle(ctx, -60, 6, 11); inked(ctx, PAL.skin, 3.5);
+  roundRect(ctx, -150, -14, 58, 52, 6); inked(ctx, PAL.cleaver, 4);
+  ctx.fillStyle = PAL.cleaverEdge; ctx.fillRect(-148, 30, 54, 5);
+  circle(ctx, -136, -2, 4); inked(ctx, '#9aa3b5', 2);
   ctx.restore();
 }
 
