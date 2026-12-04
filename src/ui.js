@@ -229,7 +229,7 @@ export class UI {
         const kind = p.rank === 'superb' ? 'gold' : p.rank === 'ok' ? 'silver' : '';
         medal.innerHTML = kind ? medalSVG(kind, p.flawless) : '';
       } else {
-        const need = m.remix ? 'CLEAR ALL SIX TO OPEN' : `CLEAR STAGE ${index} TO OPEN`;
+        const need = m.remix ? 'CLEAR ALL EIGHT TO OPEN' : `CLEAR STAGE ${index} TO OPEN`;
         best.innerHTML = lettersSVG(unlocked ? 'NOT PLAYED YET' : need, 20, { ...P.small, fill: '#8a7a92' });
         medal.innerHTML = '';
       }
@@ -257,7 +257,7 @@ export class UI {
     setLetters($('res-acc'), s.accuracy.toFixed(1) + '%', 20, { fill: '#3ee0b5', outline: 1.2, shadow: 0.8 });
     setLetters($('res-p'), s.perfect, 20, P.label);
     setLetters($('res-g'), s.good, 20, P.label);
-    setLetters($('res-m'), s.miss, 20, P.label);
+    setLetters($('res-m'), s.miss + (s.faults || 0), 20, P.label);
     setLetters($('res-combo'), s.maxCombo, 20, P.label);
     const msg = extra.unlocked ? `${extra.unlocked} is open!` : extra.newBest ? 'New best score!' : '';
     if (msg) setLetters($('res-unlock'), msg, 20, { fill: '#ff5fa2', outline: 1, shadow: 0.6 }); else $('res-unlock').innerHTML = '';

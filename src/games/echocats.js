@@ -35,7 +35,10 @@ const PAL = {
 };
 
 const G_X = -200, ME_X = 200, SEAT_Y = 150;
-const PAW_G = { x: -135, y: 60 }, PAW_ME = { x: 135, y: 60 };
+// Where paw meets ball. Each cat's swat pose puts its paw exactly here (cat-local
+// (±75, −100) from a cat sitting at (±200, SEAT_Y)), so contact is visible on the beat.
+const CONTACT_X = 75, CONTACT_Y = -100;
+const PAW_G = { x: -200 + CONTACT_X, y: SEAT_Y + CONTACT_Y }, PAW_ME = { x: 200 - CONTACT_X, y: SEAT_Y + CONTACT_Y };
 
 export class EchoCats extends Minigame {
   static meta = {
@@ -213,7 +216,7 @@ export class EchoCats extends Minigame {
     }
     const bonk = clamp(1 - (t - this.bonkAt) / (spb * 1.5), 0, 1);
     const happy = since >= 0 && since < 0.8 && this.swatGrade === 'perfect';
-    drawCat(ctx, ME_X, SEAT_Y, true, bob, -mpaw, happy ? 1 : 0, -0.6, blinkAt(t, 7), bonk, beat);
+    drawCat(ctx, ME_X, SEAT_Y, true, bob, mpaw, happy ? 1 : 0, -0.6, blinkAt(t, 7), bonk, beat);
     // the yarn ball
     if (this.ball(beat, t)) drawYarn(ctx, this.pos.x, this.pos.y, beat);
   }
@@ -368,14 +371,15 @@ function drawCat(ctx, x, y, me, bob, paw, mouth, look, blink, bonk, beat) {
     ctx.beginPath(); ctx.moveTo(hx, hy + 44); ctx.lineTo(hx + 20, hy + 33); ctx.lineTo(hx + 20, hy + 55); ctx.closePath(); inked(ctx, PAL.bow, 3);
     circle(ctx, hx, hy + 44, 6); inked(ctx, PAL.bow, 3);
   }
-  // front paw (the swatting one), pivoting at the shoulder
-  const ang = paw >= 0 ? -0.2 - paw * 1.0 : -0.2 - paw * 2.4;
-  ctx.save(); ctx.translate(face * 30, -86); ctx.rotate(face * -ang);
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(face * 62, 36);
+  // front paw, posed by where the PAW goes: rest → raised (wind-up) while paw < 0,
+  // rest → contact while paw > 0. paw = 1 (the instant of a hit) puts it on the ball.
+  let px, py;
+  if (paw < 0) { const k = Math.min(1, -paw / 0.55); px = lerp(50, 26, k); py = lerp(-36, -152, k); }
+  else { const k = Math.min(1, paw); px = lerp(50, CONTACT_X, k); py = lerp(-36, CONTACT_Y, k); }
+  ctx.beginPath(); ctx.moveTo(face * 30, -86); ctx.lineTo(face * px, py);
   fat(ctx, 20, body);
-  circle(ctx, face * 66, 38, 13); inked(ctx, me ? PAL.tuxLight : PAL.gingerDark, 3.5);
-  ctx.fillStyle = PAL.nose; circle(ctx, face * 70, 40, 4); ctx.fill();
-  ctx.restore();
+  circle(ctx, face * px, py, 13); inked(ctx, me ? PAL.tuxLight : PAL.gingerDark, 3.5);
+  ctx.fillStyle = PAL.nose; circle(ctx, face * (px + 4), py + 2, 4); ctx.fill();
   if (bonk > 0.05) {
     for (let i = 0; i < 3; i++) { const a = beat * 6 + i * 2.09; circle(ctx, hx + Math.cos(a) * 40, hy - 60 + Math.sin(a) * 9, 5); inked(ctx, '#ffe66b', 2.5); }
   }

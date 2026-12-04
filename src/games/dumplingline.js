@@ -5,7 +5,7 @@
 import { Minigame, REST, T3 } from './base.js';
 import { pattern } from '../sequencer.js';
 import { SHAPE_DOT, SHAPE_CONFETTI } from '../fx.js';
-import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, roundRect, shadow, easeIn, inked, line, INK, poster } from '../gfx.js';
+import { action, pulse, eyes, blinkAt, oval, circle, vgrad, clamp, lerp, roundRect, shadow, easeIn, inked, line, INK, poster } from '../gfx.js';
 import { drawLetters } from '../lettering.js';
 
 // ─── Chart: chop beats within the bar (dumplings drop one bar earlier) ─────────────
@@ -191,12 +191,12 @@ export class DumplingLine extends Minigame {
     poster(ctx, w, h, '#3fb5a3', '#2a9d8f', '#fff4e0');
     ctx.fillStyle = PAL.counter; ctx.fillRect(0, h * 0.8, w, h * 0.2);
     ctx.fillStyle = INK; ctx.fillRect(0, h * 0.8 - 2, w, 4);
-    ctx.translate(w / 2, h * 0.8); ctx.scale(h / 340, h / 340);
-    roundRect(ctx, -270, -30, 380, 26, 13); inked(ctx, PAL.belt, 4);
-    drawDumpling(ctx, -220, -30, 0, 1.1, 0, false, 0);
-    drawDumpling(ctx, -130, -30, 0, 1.1, 0, false, 1);
-    drawDumpling(ctx, -40, -30, 0, 1.1, 0, false, 2);
-    drawChef(ctx, 160, -64, 1, 0, 'perfect', 0, 0);
+    ctx.translate(w / 2, h * 0.8); ctx.scale(h / 380, h / 380);
+    roundRect(ctx, -300, -30, 400, 26, 13); inked(ctx, PAL.belt, 4);
+    drawDumpling(ctx, -250, -30, 0, 1.1, 0, false, 0);
+    drawDumpling(ctx, -160, -30, 0, 1.1, 0, false, 1);
+    drawDumpling(ctx, -70, -30, 0, 1.1, 0, false, 2);
+    drawChef(ctx, 180, -40, 1, 0, 'perfect', 0, 0);
     ctx.restore();
   }
 }
@@ -360,20 +360,34 @@ function drawChef(ctx, x, belt, raise, chop, grade, blink, bob, mascot) {
   ctx.beginPath(); ctx.ellipse(7, hy + 14, 17, 8, -0.25, 0, 6.2832); inked(ctx, PAL.stache, 3);
   ctx.fillStyle = '#ff9f9f'; oval(ctx, -34, hy + 2, 7, 4); ctx.fill(); oval(ctx, 24, hy + 2, 7, 4); ctx.fill();
   ctx.restore();
-  // arm + cleaver: pivot at the shoulder; raised = wind-up, chop = slammed onto the belt
+  // arm + cleaver, posed by where the HAND goes. Three key poses, relative to the shoulder:
+  //   rest   — cleaver held out low;  raised — wound up above the head;
+  //   chop   — blade edge flat on the belt exactly at BLADE_X: the moment of the hit.
+  // raise blends rest→raised as the dumpling approaches; chop (1 at the hit) blends to chop.
   const sx = x - 40, sy = baseY - 110;
-  const ang = -0.2 - raise * 0.9 + chop * 1.5;
-  ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+  let px = lerp(REST_POSE[0], RAISE_POSE[0], raise), py = lerp(REST_POSE[1], RAISE_POSE[1], raise);
+  let ang = lerp(REST_POSE[2], RAISE_POSE[2], raise);
+  px = lerp(px, CHOP_POSE[0], chop); py = lerp(py, CHOP_POSE[1], chop); ang = lerp(ang, CHOP_POSE[2], chop);
   ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-56, 6);
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + px, sy + py);
   ctx.strokeStyle = INK; ctx.lineWidth = 25; ctx.stroke(); ctx.strokeStyle = PAL.chef; ctx.lineWidth = 17; ctx.stroke();
-  roundRect(ctx, -100, 0, 40, 12, 5); inked(ctx, PAL.handle, 3);
-  circle(ctx, -60, 6, 11); inked(ctx, PAL.skin, 3.5);
-  roundRect(ctx, -150, -14, 58, 52, 6); inked(ctx, PAL.cleaver, 4);
-  ctx.fillStyle = PAL.cleaverEdge; ctx.fillRect(-148, 30, 54, 5);
-  circle(ctx, -136, -2, 4); inked(ctx, '#9aa3b5', 2);
+  ctx.save(); ctx.translate(sx + px, sy + py); ctx.rotate(ang);
+  // cleaver in hand-local space: handle to the left of the hand, blade beyond it, edge at y = 30
+  roundRect(ctx, -36, -6, 40, 12, 5); inked(ctx, PAL.handle, 3);
+  roundRect(ctx, -94, -26, 62, 56, 6); inked(ctx, PAL.cleaver, 4);
+  ctx.fillStyle = PAL.cleaverEdge; ctx.fillRect(-91, 23, 56, 5);
+  circle(ctx, -80, -12, 4); inked(ctx, '#9aa3b5', 2);
+  circle(ctx, 0, 0, 11); inked(ctx, PAL.skin, 3.5);
   ctx.restore();
 }
+
+// Hand poses [dx, dy, angle] relative to the shoulder S = (CHEF_X − 40, BELT_Y − 76).
+// The cleaver's edge centre is (−63, 30) in hand space, so with the hand at
+// S + (BLADE_X − CHEF_X + 103, 44) the edge lands at (BLADE_X, BELT_Y − 2):
+// flat on the belt, exactly where the dumpling is at the hit.
+const CHOP_POSE = [BLADE_X - CHEF_X + 103, 44, 0];
+const REST_POSE = [-46, 12, 0.2];
+const RAISE_POSE = [-22, -64, 1.65];
 
 // ─── Music: D dorian kitchen funk, with a 12-step swing groove ───────────────────
 const CHORDS = [

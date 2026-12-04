@@ -11,7 +11,7 @@ const { serve } = require('./serve.cjs');
   const server = await serve(0);
   const BASE = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
-  const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['blobband', 'pogopals', 'dumpling', 'echocats', 'barber', 'night', 'remix'];
+  const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['blobband', 'pogopals', 'dumpling', 'echocats', 'shadow', 'barber', 'sky', 'night', 'remix'];
   for (const id of ids) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();

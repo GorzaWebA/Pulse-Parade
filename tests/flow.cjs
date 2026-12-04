@@ -28,7 +28,7 @@ const { serve } = require('./serve.cjs');
     await page.click('[data-go="select"]');
     await page.waitForTimeout(300);
     let locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
-    check(JSON.stringify(locked) === JSON.stringify([false, true, true, true, true, true, true]), `fresh save: only stage 1 unlocked ${JSON.stringify(locked)}`);
+    check(JSON.stringify(locked) === JSON.stringify([false, true, true, true, true, true, true, true, true]), `fresh save: only stage 1 unlocked ${JSON.stringify(locked)}`);
     await page.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('pulseparade.v1') || '{"settings":{},"progress":{}}');
       d.progress = { blobband: { rank: 'ok', score: 3000, accuracy: 70, flawless: false, plays: 1 } };
@@ -44,12 +44,12 @@ const { serve } = require('./serve.cjs');
     check(medal.includes('silver'), `stage 1 card shows a silver (OK) medal (${medal})`);
     await page.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
-      for (const id of ['blobband', 'pogopals', 'dumpling', 'echocats', 'barber']) d.progress[id] = { rank: 'superb', score: 5000, accuracy: 95, flawless: true, plays: 1 };
+      for (const id of ['blobband', 'pogopals', 'dumpling', 'echocats', 'shadow', 'barber', 'sky']) d.progress[id] = { rank: 'superb', score: 5000, accuracy: 95, flawless: true, plays: 1 };
       localStorage.setItem('pulseparade.v1', JSON.stringify(d));
     });
     await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
     locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
-    check(!locked[5] && locked[6], 'five cleared: Night Drummers open, Remix still locked');
+    check(!locked[7] && locked[8], 'seven cleared: Night Drummers open, Remix still locked');
     await page.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
       d.progress.night = { rank: 'tryagain', score: 1000, accuracy: 40, flawless: false, plays: 1 };
@@ -57,7 +57,7 @@ const { serve } = require('./serve.cjs');
     });
     await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
     locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
-    check(locked[6], 'Try Again on stage 6 keeps the Remix locked');
+    check(locked[8], 'Try Again on stage 8 keeps the Remix locked');
     await page.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
       d.progress.night.rank = 'ok';
@@ -65,7 +65,20 @@ const { serve } = require('./serve.cjs');
     });
     await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
     locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
-    check(!locked[6], 'all six cleared: Remix unlocked');
+    check(!locked[8], 'all eight cleared: Remix unlocked');
+    await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('pulseparade.v1'));
+      d.progress = { blobband: { rank: 'ok', score: 1, accuracy: 70, flawless: false, plays: 1 }, barber: { rank: 'ok', score: 1, accuracy: 70, flawless: false, plays: 1 } };
+      localStorage.setItem('pulseparade.v1', JSON.stringify(d));
+    });
+    await page.reload(); await page.click('#btn-start'); await page.click('[data-go="select"]'); await page.waitForTimeout(300);
+    locked = await page.$$eval('.card', (cs) => cs.map((c) => c.classList.contains('locked')));
+    check(!locked[5] && locked[4], 'a stage you already played stays open (saves from before the new stages)');
+    // the eight stage cards sit in two even rows of four
+    const rows = await page.$$eval('.card:not(.remix)', (cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
+    const heights = await page.$$eval('.card:not(.remix)', (cs) => cs.map((c) => Math.round(c.getBoundingClientRect().height)));
+    check(new Set(rows.slice(0, 4)).size === 1 && new Set(rows.slice(4, 8)).size === 1 && rows[4] > rows[0] && new Set(heights).size === 1,
+      `stage cards line up: two rows of four, equal heights (${[...new Set(rows)]} / ${[...new Set(heights)]})`);
     await page.close();
   }
 
@@ -174,6 +187,27 @@ const { serve } = require('./serve.cjs');
     check(idle.rank === 'tryagain' && idle.miss === idle.total && idle.rankText === 'Try Again' && idle.comment.length > 0,
       `no input: ${idle.rankText}, ${idle.miss}/${idle.total} missed — "${idle.comment}"`);
     check(mash.rank === 'tryagain', `mashing 12 taps/s: ${mash.rank}, accuracy ${mash.acc.toFixed(1)}%, ${mash.stray} stray taps`);
+  }
+
+  // ── Shadow Show: clapping for the wolf is a fault; letting it pass is not ──
+  {
+    const page = await browser.newPage();
+    watch(page);
+    await page.goto(BASE + '?test&unlockall&autoplay&stage=shadow');
+    await page.click('#btn-start');
+    await page.waitForFunction(() => window.__pp.runner.state === 'play');
+    const r = await page.evaluate(async () => {
+      const app = window.__pp, g = app.runner.game, j = app.runner.judge;
+      const [w1, w2] = g.wolves;
+      const until = (time) => new Promise((res) => { const f = () => (app.audio.now() >= time ? res() : setTimeout(f, 10)); f(); });
+      await until(w1.time + 0.3);                      // the first wolf passes untouched
+      const afterPass = j.faults;
+      await until(w2.time - 0.05);
+      app.input.inject('press', w2.time + app.input.offset); // clap for the second wolf
+      return { afterPass, afterClap: j.faults, grade: j.lastGrade, snapped: w2.snapAt > 0 };
+    });
+    check(r.afterPass === 0 && r.afterClap === 1 && r.snapped, `wolf: letting it pass costs nothing (${r.afterPass}), clapping for it is a fault (${r.afterClap})`);
+    await page.close();
   }
 
   check(errors.length === 0, `zero console errors across all flows ${errors.join(' | ')}`);

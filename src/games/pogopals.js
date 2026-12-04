@@ -37,7 +37,6 @@ const FRONT_Y = 214;   // front track ground
 const BACK_Y = -6;     // back track ground
 const BACK_S = 0.7;    // back track scale (depth)
 const PX_PER_BEAT = 175;
-const HURDLE_LEAD = 0.3; // the hurdle passes under the pal this many beats after take-off
 const BIG = 104, SMALL = 20;
 const PAL_S = 1.25;     // character scale on the tracks
 
@@ -79,7 +78,17 @@ export class PogoPals extends Minigame {
     }
   }
 
-  sortEvents() { super.sortEvents(); this.leadJumps.sort((a, b) => a.beat - b.beat); }
+  sortEvents() {
+    super.sortEvents();
+    this.leadJumps.sort((a, b) => a.beat - b.beat);
+    // Each jump lands on the next hurdle or the next beat, whichever comes first; the
+    // hurdle is placed so it passes under the pal at the TOP of that jump.
+    const ns = this.notes;
+    for (let i = 0; i < ns.length; i++) {
+      const land = Math.min(i + 1 < ns.length ? ns[i + 1].beat : 1e9, Math.floor(ns[i].beat) + 1);
+      ns[i].apex = (ns[i].beat + land) / 2;
+    }
+  }
 
   song() {
     const bars = this.chartBars;
@@ -109,7 +118,7 @@ export class PogoPals extends Minigame {
     const tmp = this.jumpB; this.jumpB = this.jumpA; this.jumpA = tmp;
     tmp.lb = this.cond.timeToBeat(t); tmp.land = land;
     this.lastHitT = t;
-    this.hitFx(grade, err, PAL_X + 120, FRONT_Y - 300, PAL.me);
+    this.hitFx(grade, err, PAL_X - 20, FRONT_Y - 340, PAL.me);
     this.fx.burst(PAL_X, FRONT_Y, 6, PAL.dirt, 180, SHAPE_DOT, 5, 0.4, 700);
   }
 
@@ -119,7 +128,7 @@ export class PogoPals extends Minigame {
     const a = this.audio;
     a.thud(a.time, 0.9);
     a.noise(a.time, 0.1, 0.25, 'bandpass', 900, 2, 'sfx', 0.2); // hurdle clatter
-    this.fx.pop('Miss', '', PAL_X + 120, FRONT_Y - 300, '#ff5d5d', 30);
+    this.fx.pop('Miss', '', PAL_X - 20, FRONT_Y - 340, '#ff5d5d', 30);
     this.fx.burst(PAL_X + 40, FRONT_Y - 40, 6, '#fff6b0', 220, SHAPE_STAR, 6, 0.6, 400);
     this.fx.kick(8);
   }
@@ -161,8 +170,7 @@ export class PogoPals extends Minigame {
     drawTrack(ctx, hw, BACK_Y, BACK_S, beat, true);
     const notes = this.notes;
     for (let i = 0; i < notes.length; i++) {
-      const hb = notes[i].beat - 4;
-      const x = LEAD_X + (hb + HURDLE_LEAD - beat) * PX_PER_BEAT * BACK_S;
+      const x = LEAD_X + (notes[i].apex - 4 - beat) * PX_PER_BEAT * BACK_S;
       if (x < -hw - 60) continue;
       if (x > hw + 60) break;
       drawHurdle(ctx, x, BACK_Y, BACK_S, false, 0);
@@ -179,7 +187,7 @@ export class PogoPals extends Minigame {
     drawTrack(ctx, hw, FRONT_Y, 1, beat, false);
     for (let i = 0; i < notes.length; i++) {
       const n = notes[i];
-      const x = PAL_X + (n.beat + HURDLE_LEAD - beat) * PX_PER_BEAT;
+      const x = PAL_X + (n.apex - beat) * PX_PER_BEAT;
       if (x < -hw - 80) continue;
       if (x > hw + 80) break;
       const fall = n.knocked ? clamp((t - n.time) / 0.25, 0, 1) : 0;

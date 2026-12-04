@@ -1,5 +1,5 @@
-// Bonus — Remix (132 BPM). Unlocked once all six stages are cleared.
-// Thirteen 8-beat chunks (cue bar + answer bar) from every minigame, back to back at a
+// Bonus — Remix (132 BPM). Unlocked once all eight stages are cleared.
+// Fifteen 8-beat chunks (cue bar + answer bar) from every minigame, back to back at a
 // faster tempo over one shared groove. Each chunk is played by a real instance of that
 // minigame in "remix mode": it builds its cues/notes from the chunk, renders its own
 // scene, and judges through the shared Judge — so the timing rules never change.
@@ -12,13 +12,15 @@ import { DumplingLine } from './dumplingline.js';
 import { EchoCats } from './echocats.js';
 import { RocketBarber } from './rocketbarber.js';
 import { NightDrummers } from './nightdrummers.js';
+import { ShadowShow } from './shadowshow.js';
+import { SkyShow } from './skyshow.js';
 import { clamp, poster, INK, roundRect, line } from '../gfx.js';
 import { drawLetters, measure } from '../lettering.js';
 
 const BANNER = { fill: '#ffd23f', middle: true, align: 'center', shadow: 0 };
 const REMIX_TAG = { fill: '#ff5fa2', middle: true, align: 'left', outline: 1.1, shadow: 0.6 };
 
-const GAMES = { blobband: BlobBand, pogopals: PogoPals, dumpling: DumplingLine, echocats: EchoCats, barber: RocketBarber, night: NightDrummers };
+const GAMES = { blobband: BlobBand, pogopals: PogoPals, dumpling: DumplingLine, echocats: EchoCats, shadow: ShadowShow, barber: RocketBarber, sky: SkyShow, night: NightDrummers };
 
 // ─── Chart: [minigame, that minigame's phrase] — each entry is cue bar + answer bar ─
 export const CHART = [
@@ -26,20 +28,22 @@ export const CHART = [
   ['pogopals', [0, 1, 2, 3]],
   ['dumpling', [0, 1, 2, 2.5, 3]],
   ['echocats', [0, 1, 2]],
+  ['shadow', [[0, 'dog'], [1, 'wolf'], [2, 'dog'], [3, 'bunny']]],
   ['barber', [[0, 1], [2, 3]]],
+  ['sky', [[1, 'P'], [2, 'P'], [3.5, 'W']]],
   ['night', [0, 0.5, 1, 2]],
   ['blobband', [[0, 'C5'], [0.5, 'C5'], [1, 'A4'], [2, 'G4']]],
   ['pogopals', [0, 1.5, 3]],
-  ['dumpling', [0, 0.5, 1, 2, 3]],
+  ['shadow', [[0, 'bird'], [2, 'wolf'], [3, 'dog']]],
   ['echocats', [{ lob: 0 }, 2, 3]],
-  ['barber', [[0, 2], [3, 3.5]]],
+  ['sky', [[2, 'C'], [2.5, 'W'], [3, 'P']]],
   ['night', [0, 0.5, 1, 1.5, 2, 3]],
   ['blobband', [[0, 'E4'], [1, 'G4'], [1.5, 'A4'], [2.5, 'G4'], [3, 'C5']]],
 ];
 
 export class Remix extends Minigame {
   static meta = {
-    id: 'remix', title: 'Remix', bpm: 132, hint: 'Everyone, back to back', blurb: 'All six, faster',
+    id: 'remix', title: 'Remix', bpm: 132, hint: 'Everyone, back to back', blurb: 'All eight, faster',
     color: '#ff5fa2', mechanic: 'tap + hold', remix: true,
   };
 
@@ -168,9 +172,9 @@ export class Remix extends Minigame {
     poster(ctx, w, h, '#ff8fbf', '#ff5fa2', '#fff4e0');
     ctx.fillStyle = '#5a2a7a'; ctx.fillRect(0, h * 0.86, w, h * 0.14);
     ctx.fillStyle = INK; ctx.fillRect(0, h * 0.86 - 2, w, 4);
-    const list = [BlobBand, PogoPals, DumplingLine, EchoCats, RocketBarber, NightDrummers];
+    const list = [BlobBand, PogoPals, DumplingLine, EchoCats, ShadowShow, RocketBarber, SkyShow, NightDrummers];
     const sc = h / 400;
-    list.forEach((S, i) => S.drawMascot(ctx, w * (0.1 + i * 0.16), h * 0.88, sc, 0.25, 0, 0.5));
+    list.forEach((S, i) => S.drawMascot(ctx, w * (0.07 + i * 0.122), h * 0.88, sc, 0.25, 0, 0.5));
     ctx.restore();
   }
 }

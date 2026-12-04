@@ -154,8 +154,9 @@ export class RocketBarber extends Minigame {
     hold.snipped = true; hold.snipT = t; hold.cust.cut++;
     this.snipAt = t; this.snipGrade = grade;
     this.hitFx(grade, err, BOT_X, BOT_Y - 150, PAL.neon2);
-    const hx = CUST_X + 10, hy = CUST_Y - 230;
-    this.fx.burst(hx, hy, grade === 'perfect' ? 14 : 8, hold.cust.hair, 300, SHAPE_CONFETTI, 6, 0.9, 500);
+    this.snipHold = hold;
+    tuftPos(hold.cust, hold.tuft, TUFT);
+    this.fx.burst(CUST_X + TUFT.x, CUST_Y + TUFT.y, grade === 'perfect' ? 14 : 8, hold.cust.hair, 300, SHAPE_CONFETTI, 6, 0.9, 500);
     this.fx.kick(4);
   }
 
@@ -205,8 +206,11 @@ export class RocketBarber extends Minigame {
     const sinceSnip = (t - this.snipAt) / spb;
     const lunge = sinceSnip >= 0 && sinceSnip < 0.5 ? action(sinceSnip, 0.01, 0.5) : 0;
     const fumble = clamp(1 - (t - this.fumbleAt) / (spb * 0.8), 0, 1);
+    // the snip lunges the razor head onto the exact tuft being cut
+    let tx = NaN, ty = NaN;
+    if (this.snipHold) { tuftPos(this.snipHold.cust, this.snipHold.tuft, TUFT); tx = CUST_X + TUFT.x; ty = CUST_Y + TUFT.y; }
     drawBarber(ctx, BOT_X, BOT_Y + Math.sin(beat * Math.PI * 0.5) * 8, this.holding, charge, lunge, fumble,
-      sinceSnip < 1 && this.snipGrade === 'perfect', blinkAt(t, 8), beat, t);
+      sinceSnip < 1 && this.snipGrade === 'perfect', blinkAt(t, 8), beat, t, true, tx, ty);
   }
 
   seekStart(beat) {
@@ -403,11 +407,15 @@ function drawRazor(ctx, charge, beat) {
   for (let i = 0; i < 5; i++) { roundRect(ctx, 82, -20 + i * 9 + sh, 10, 5, 2); inked(ctx, '#ffffff', 2); }
 }
 
-function drawBarber(ctx, x, y, holding, charge, lunge, fumble, happy, blink, beat, t, ring = true) {
+function drawBarber(ctx, x, y, holding, charge, lunge, fumble, happy, blink, beat, t, ring = true, tx = NaN, ty = NaN) {
   ctx.save();
-  // wind-up leans back, the snip lunges at the hair
-  ctx.translate(x + (holding ? charge * 22 : -lunge * 70), y);
-  ctx.rotate(holding ? charge * 0.12 : -lunge * 0.18);
+  // Wind-up leans back. The snip leans in a little and the telescopic arm shoots out so the
+  // razor head lands exactly on the target tuft (or just jabs forward with no target).
+  const aim = !holding && tx === tx && lunge > 0;
+  let bx = x, by = y;
+  if (holding) { ctx.translate(x + charge * 22, y); ctx.rotate(charge * 0.12); }
+  else if (aim) { bx = x - 36 * lunge; by = y + (ty + 30 - y) * 0.3 * lunge; ctx.translate(bx, by); }
+  else { ctx.translate(x - lunge * 70, y); ctx.rotate(-lunge * 0.18); }
   // rocket flame
   const fl = 0.6 + (holding ? charge * 0.8 : 0) + Math.sin(t * 40) * 0.12;
   ctx.beginPath(); ctx.moveTo(-20, 84); ctx.quadraticCurveTo(0, 84 + 80 * fl, 20, 84); ctx.closePath(); inked(ctx, PAL.flame2, 3.5);
@@ -434,9 +442,20 @@ function drawBarber(ctx, x, y, holding, charge, lunge, fumble, happy, blink, bea
   ctx.restore();
   // arm + razor reaching toward the customer (to the left)
   ctx.save(); ctx.translate(-40, 10);
-  ctx.rotate(Math.PI + (holding ? -0.5 - charge * 0.5 : -0.2 + lunge * 0.4));
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(50, 0); fat(ctx, 11, PAL.chrome);
-  ctx.translate(50, 0); ctx.rotate(0.4);
+  let A = Math.PI + (holding ? -0.5 - charge * 0.5 : -0.2 + lunge * 0.4), L = 50, extra = 0.4;
+  if (aim) {
+    // aim from the shoulder at the tuft; the razor head's centre sits 69 past the hand
+    const dx = tx - bx + 40, dy = ty - by - 10;
+    let A1 = Math.atan2(dy, dx);
+    const A0 = Math.PI - 0.2;
+    while (A1 - A0 > Math.PI) A1 -= TAU;
+    while (A1 - A0 < -Math.PI) A1 += TAU;
+    A = lerp(A0, A1, lunge); L = lerp(50, Math.max(30, Math.hypot(dx, dy) - 69), lunge); extra = lerp(0.4, 0, lunge);
+  }
+  ctx.rotate(A);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L, 0); fat(ctx, 11, PAL.chrome);
+  if (L > 56) { ctx.fillStyle = INK; for (let k = 26; k < L - 8; k += 22) ctx.fillRect(k, -7, 2.5, 14); } // telescope joints
+  ctx.translate(L, 0); ctx.rotate(extra);
   drawRazor(ctx, holding ? Math.min(1, charge) : 0, beat);
   ctx.restore();
   ctx.restore();
@@ -449,6 +468,15 @@ function drawBarber(ctx, x, y, holding, charge, lunge, fumble, happy, blink, bea
   }
 }
 
+const TUFT = { x: 0, y: 0 };
+/** Middle of tuft k on a customer, relative to the customer's origin (mirrors drawCustomer). */
+function tuftPos(cust, k, out) {
+  const a = -1.2 + (k / Math.max(1, cust.tufts - 1)) * 2.4;
+  const bx = 4 + Math.sin(a) * 30, by = -150 - 26 - Math.cos(a) * 6;
+  const r = a * 0.7, c = Math.cos(r), s = Math.sin(r);
+  out.x = bx + 5 * c + 45 * s; out.y = by + 5 * s - 45 * c;
+  return out;
+}
 // ─── Music: E minor space-lounge groove ────────────────────────────────────────────────────
 const CHORDS = [
   { root: 40, tones: [64, 67, 71] },

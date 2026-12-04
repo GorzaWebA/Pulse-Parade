@@ -16,6 +16,8 @@ const STAGE_SHOTS = [
   ['echo-cats', 'echocats', 8.1],
   ['rocket-barber', 'barber', 10.3],
   ['night-drummers', 'night', 10.4],
+  ['shadow-show', 'shadow', 13.4],
+  ['sky-show', 'sky', 30.8],
   ['remix', 'remix', 12.7],
 ];
 
@@ -24,6 +26,7 @@ const PROGRESS = {
   pogopals: { rank: 'superb', score: 6980, accuracy: 94.1, flawless: false, plays: 2 },
   dumpling: { rank: 'ok', score: 7020, accuracy: 78.4, flawless: false, plays: 4 },
   echocats: { rank: 'ok', score: 3100, accuracy: 71.2, flawless: false, plays: 2 },
+  shadow: { rank: 'superb', score: 6900, accuracy: 96.4, flawless: true, plays: 2 },
   barber: { rank: 'tryagain', score: 2210, accuracy: 52.3, flawless: false, plays: 1 },
 };
 

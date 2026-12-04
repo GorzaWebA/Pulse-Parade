@@ -82,6 +82,11 @@ All stages are **call and response**: a character demonstrates the pattern in ba
 Beat offsets are within a 4/4 bar (0 = downbeat, 0.5 = "and", 1/3 & 2/3 = triplets).
 Every stage has an 8-beat count-in (≈5 s including the title card).
 
+**Hit points are drawn exactly.** Each action is posed so that at the instant of a hit the
+contact lands on the note: the cleaver's edge on the belt at the blade, the cat's paw on
+the ball, the razor head on the tuft being cut, the drumsticks on the drum head, and each
+hurdle under the pal at the top of its jump.
+
 ### 1. Blob Band — 100 BPM (C major pentatonic)  `[beat, note]`
 ```js
 [[0,'G4'],[1,'E4'],[2,'G4'],[3,'C5']]
@@ -127,7 +132,23 @@ REST
 ```
 21 bars ≈ 53 s, 30 notes (all off-beat).
 
-### 5. Rocket Barber — 104 BPM (`[press, release]`, both judged)
+### 5. Shadow Show — 108 BPM (`[beat, animal]`; the "don't press" stage)
+Dog and bunny get one clap, a bird gets two (on the beat and the "and"), the wolf gets
+none: a clap within ~0.16 s of a wolf is a **fault** that costs as much as a miss.
+Puppets appear left to right in beat order, so the demo bar reads like notation.
+```js
+[[0,dog],[1,dog],[2,dog],[3,dog]]        [[0,dog],[1,bunny],[2,dog],[3,bunny]]
+[[0,bird],[2,dog],[3,dog]]               [[0,dog],[1,wolf],[2,dog],[3,dog]]
+REST
+[[0,bunny],[1,bird],[3,wolf]]            [[0,wolf],[1,dog],[2,bird]]
+[[0,dog],[1,dog],[2,wolf],[3,bird]]      [[0,bird],[1,wolf],[2,bird],[3,dog]]
+REST
+[[0,dog],[.5,bunny],[1.5,dog],[2,wolf],[3,dog]]
+[[0,bird],[1,bird],[2,wolf],[3,dog]]     [[0,wolf],[1,wolf],[2,dog],[3,bird]]
+```
+24 bars ≈ 53 s, 42 claps and 9 wolves.
+
+### 6. Rocket Barber — 104 BPM (`[press, release]`, both judged)
 ```js
 [[0,2]]  [[0,1],[2,3]]  [[0,1],[2,2.5],[3,3.5]]  [[0,3]]
 REST
@@ -137,7 +158,20 @@ REST
 ```
 22 bars ≈ 51 s, 42 judgments.
 
-### 6. Night Drummers — 90 → 130 BPM ramp (four parts A B C D, three cycles + finale)
+### 7. Sky Show — 100 BPM (`[burst beat, rocket]`; the fuse-reading stage)
+Fuse lengths: red popper `P` = 1 beat, gold willow `W` = 1.5, blue comet `C` = 2.
+Launch = burst − fuse, so straight launches produce syncopated bursts. The launch
+whistle rises for exactly the fuse and stops on the burst.
+```js
+[[1,P],[2,P],[3,P]]       [[2,C],[3,P]]        [[1,P],[3,C]]        [[1.5,W],[3,P]]
+REST
+[[1.5,W],[2.5,W],[3.5,P]] [[1,P],[2.5,W],[3.5,C]] [[1.5,W],[2,P],[3.5,W]]
+REST
+[[1,P],[1.5,P],[2,P],[3,C]] [[2,C],[2.5,W],[3,P],[3.5,P]] [[1.5,W],[2,C],[3,P],[3.5,W]]
+```
+22 bars ≈ 53 s, 30 bursts.
+
+### 8. Night Drummers — 90 → 130 BPM ramp (four parts A B C D, three cycles + finale)
 ```js
 tempo: bars 0–7 ramp 90→104, bars 8–15 ramp 104→118, bars 16–23 ramp 118→130, then 130
 cycle 1: A [0,1,2,3]        B [0,.5,1,2]        C [0,1.5,2,3]      D [0,.5,1,1.5,2,3]
@@ -147,15 +181,15 @@ finale:  [0,1,2]
 ```
 26 bars ≈ 55 s, 65 notes.
 
-### 7. Remix — 132 BPM (unlocked when all six are cleared)
-13 eight-beat chunks (cue bar + answer bar), one minigame each:
-Blob Band, Pogo Pals, Dumpling Line, Echo Cats, Rocket Barber, Night Drummers, then the
-cycle again with harder patterns, ending on Blob Band. 26 bars ≈ 47 s.
+### Remix — 132 BPM (unlocked when all eight are cleared)
+15 eight-beat chunks (cue bar + answer bar), one minigame each: all eight stages in
+order, then a harder lap through Blob Band, Pogo Pals, Shadow Show, Echo Cats, Sky Show
+and Night Drummers, ending on Blob Band. 30 bars ≈ 55 s.
 
 ## 5. Scoring
 
 * Perfect = 1.0, Good = 0.6, Miss = 0. Stray taps near notes count as half a miss
-  (prevents button mashing).
-* Accuracy = weighted hits / (notes + 0.5 × strays). **Superb ≥ 85 %, OK ≥ 60 %**, else Try Again.
+  (prevents button mashing). A fault (clapping for Shadow Show's wolf) counts as a full miss.
+* Accuracy = weighted hits / (notes + 0.5 × strays + faults). **Superb ≥ 85 %, OK ≥ 60 %**, else Try Again.
 * Score = 100 per Perfect (+5 per combo step, max +100), 50 per Good.
 * OK or better unlocks the next stage. Medal: silver for OK, gold for Superb, star for no misses.

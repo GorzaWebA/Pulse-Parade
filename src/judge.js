@@ -26,6 +26,7 @@ export class Judge {
     this.first = 0;
     this.perfect = 0; this.good = 0; this.miss = 0;
     this.stray = 0; this.strayCounted = 0;
+    this.faults = 0;          // inputs the stage forbids (e.g. clapping for the wolf)
     this.combo = 0; this.maxCombo = 0;
     this.score = 0;
     this.errSum = 0; this.errN = 0;
@@ -85,6 +86,13 @@ export class Judge {
     return false;
   }
 
+  /** A forbidden input (Shadow Show's wolf): costs exactly like a miss, breaks the combo. */
+  fault() {
+    this.faults++;
+    this.combo = 0;
+    this.lastGrade = 'fault';
+  }
+
   /** Mark every unjudged note older than the Good window as missed. */
   sweep(t, onMiss) {
     const notes = this.notes;
@@ -109,7 +117,7 @@ export class Judge {
   next() { return this.first < this.notes.length ? this.notes[this.first] : null; }
 
   accuracy() {
-    const denom = this.total + STRAY_WEIGHT * this.strayCounted;
+    const denom = this.total + STRAY_WEIGHT * this.strayCounted + this.faults;
     return denom > 0 ? (100 * (this.perfect + GOOD_WEIGHT * this.good)) / denom : 0;
   }
 
@@ -137,7 +145,8 @@ export class Judge {
       stray: this.stray, strayCounted: this.strayCounted, total: this.total,
       accuracy: acc, score: this.score, rank, maxCombo: this.maxCombo,
       meanErrMs: this.errN ? (this.errSum / this.errN) * 1000 : 0,
-      worstTag, flawless: this.miss === 0 && this.total > 0,
+      faults: this.faults,
+      worstTag, flawless: this.miss === 0 && this.faults === 0 && this.total > 0,
     };
   }
 }

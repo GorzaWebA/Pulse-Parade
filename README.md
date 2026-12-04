@@ -13,7 +13,7 @@
 
 > **Pulse Parade is a feel-the-beat game with no tutorials to read. Watch, listen, and tap in time with a cast of odd little characters. Nail the groove to earn a Superb rating; miss it and the beat moves on without you.**
 
-Six rhythm minigames and a Remix, all played with a single button. Every character, prop and
+Eight rhythm minigames and a Remix, all played with a single button. Every character, prop and
 letter is drawn in code on a canvas, and every sound (drums, bass, singing blobs, meowing
 cats, a whirring razor) is synthesized live with the Web Audio API. The game ships no image
 files, no audio files and no libraries, and needs no build step: it is a folder of HTML,
@@ -34,7 +34,7 @@ CSS and JavaScript.
 <br><sub>110 BPM. Launch over the hurdles. The orange pal jumps the pattern a bar early.</sub>
 </td>
 <td width="33%" align="center" valign="top">
-<img src="docs/screens/dumpling-line.jpg" alt="Dumpling Line: Chef Momo raises a cleaver over dumplings on a conveyor">
+<img src="docs/screens/dumpling-line.jpg" alt="Dumpling Line: Chef Momo brings a cleaver down on a dumpling at the end of a conveyor">
 <br><b>3. Dumpling Line</b>
 <br><sub>120 BPM. Chop each dumpling as it reaches the blade, with a swing section.</sub>
 </td>
@@ -46,24 +46,43 @@ CSS and JavaScript.
 <br><sub>96 BPM. Swat the yarn back on the "and" of the beat. Watch for slow lobs.</sub>
 </td>
 <td width="33%" align="center" valign="top">
-<img src="docs/screens/rocket-barber.jpg" alt="Rocket Barber: a hovering robot barber trims a customer's wild hair in a space-station barbershop">
-<br><b>5. Rocket Barber</b>
-<br><sub>104 BPM. Press and hold to wind up the razor, let go on the beat to snip.</sub>
+<img src="docs/screens/shadow-show.jpg" alt="Shadow Show: shadow animals on a lamp-lit paper screen, three kids watching from the front row">
+<br><b>5. Shadow Show</b> <sub>new</sub>
+<br><sub>108 BPM. Clap for every shadow animal (birds get two) but never for the wolf.</sub>
 </td>
 <td width="33%" align="center" valign="top">
-<img src="docs/screens/night-drummers.jpg" alt="Night Drummers: four drummers under paper lanterns, fireflies around them">
-<br><b>6. Night Drummers</b>
-<br><sub>90 to 130 BPM. Answer a four-part drum pattern while the tempo climbs.</sub>
+<img src="docs/screens/rocket-barber.jpg" alt="Rocket Barber: a hovering robot barber trims a customer's wild hair in a space-station barbershop">
+<br><b>6. Rocket Barber</b>
+<br><sub>104 BPM. Press and hold to wind up the razor, let go on the beat to snip.</sub>
 </td>
 </tr>
 <tr>
-<td colspan="3" align="center">
-<img src="docs/screens/remix.jpg" alt="Remix: a Dumpling Line chunk at 132 BPM with its name on a paper banner" width="66%">
+<td width="33%" align="center" valign="top">
+<img src="docs/screens/sky-show.jpg" alt="Sky Show: fireworks bursting over a city rooftop while a kid pushes a plunger marked BOOM">
+<br><b>7. Sky Show</b> <sub>new</sub>
+<br><sub>100 BPM. Every colour has its own fuse. Burst each rocket at the top of its climb.</sub>
+</td>
+<td width="33%" align="center" valign="top">
+<img src="docs/screens/night-drummers.jpg" alt="Night Drummers: four drummers under paper lanterns, fireflies around them">
+<br><b>8. Night Drummers</b>
+<br><sub>90 to 130 BPM. Answer a four-part drum pattern while the tempo climbs.</sub>
+</td>
+<td width="33%" align="center" valign="top">
+<img src="docs/screens/remix.jpg" alt="Remix: a Dumpling Line chunk at 132 BPM with its name on a paper banner">
 <br><b>Remix</b>
-<br><sub>132 BPM. Opens when all six are cleared: two bars of every game, back to back.</sub>
+<br><sub>132 BPM. Opens when all eight are cleared: two bars of every game, back to back.</sub>
 </td>
 </tr>
 </table>
+
+### The two newest stages
+
+- **Shadow Show** is about holding back. In the first bar the puppets appear left to right
+  in beat order, like notes on a stave, and the kids beside you clap for each one. Then
+  it's your turn, and the wolf is in the line-up: a clap for the wolf costs as much as a miss.
+- **Sky Show** is about reading fuses. Red rockets burst one beat after launch, gold ones
+  after a beat and a half, blue ones after two. So rockets launched on a steady beat burst
+  in a syncopated rhythm. The launch whistle rises for the whole fuse and stops on the burst.
 
 ## How to play
 
@@ -75,6 +94,8 @@ CSS and JavaScript.
 | **Hits feel early or late?** | Run **Calibrate** from the title screen, or nudge the offset in Settings |
 
 Every stage shows you its pattern for one bar before you play it, so watch and listen first.
+Whatever you hit visibly lands on the beat: the cleaver meets the dumpling, the paw meets the
+ball, the razor meets the hair.
 A hit within 45 ms of the beat is **Perfect**, within 100 ms is **Good**, anything further is
 a **Miss**. A run of Perfects builds your combo. Mashing doesn't work: stray taps cost accuracy.
 

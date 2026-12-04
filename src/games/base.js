@@ -167,6 +167,7 @@ export class Minigame {
     const C = this.constructor.comments || DEFAULT_COMMENTS;
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
     if (s.rank === 'superb') return s.flawless && C.flawless ? C.flawless : pick(C.superb);
+    if (s.faults >= 2 && C.fault) return C.fault;
     if (s.worstTag && C.tags && C.tags[s.worstTag]) return C.tags[s.worstTag];
     if (s.meanErrMs < -28) return C.rush || DEFAULT_COMMENTS.rush;
     if (s.meanErrMs > 28) return C.drag || DEFAULT_COMMENTS.drag;

@@ -12,7 +12,7 @@ import { UI } from './ui.js';
 import { StageRunner } from './stage.js';
 import { CalibrateScene } from './calibrate.js';
 import { TitleScene } from './title.js';
-import { settings, setSetting, recordResult, cleared } from './save.js';
+import { settings, setSetting, recordResult, cleared, progress } from './save.js';
 import { STAGES, REMIX_STAGE, ALL_STAGES } from './games/index.js';
 
 const params = new URLSearchParams(location.search);
@@ -115,6 +115,7 @@ class App {
 
   isUnlocked(Stage) {
     if (params.has('unlockall')) return true;
+    if (progress()[Stage.meta.id]) return true; // anything already played stays open
     if (Stage === REMIX_STAGE) return STAGES.every((S) => cleared(S.meta.id));
     const i = STAGES.indexOf(Stage);
     return i <= 0 || cleared(STAGES[i - 1].meta.id);

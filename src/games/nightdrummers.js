@@ -304,12 +304,15 @@ function drawDrummer(ctx, x, y, act, color, me, lead, beat) {
   // arms + sticks: raised on anticipation, slammed down onto the drum head on the strike
   const up = act < 0 ? -act / 0.55 : 0;
   const down = act > 0 ? act : 0;
-  const thR = 1.3 - up * 2.5 + down * 0.6; // right arm angle (0 = right, π/2 = down)
+  // Right arm angle (0 = right, π/2 = down). From the shoulder at (32, −150), 50 units of
+  // arm + stick rest on the drum's rim at 1.2 rad and, at the strike (act = 1), put the tip
+  // at (12, −104): on the drum head, the two sticks just apart.
+  const thR = 1.2 - up * 2.4 + down * 0.79;
   for (let sgn = -1; sgn <= 1; sgn += 2) {
     ctx.save(); ctx.translate(sgn * 32, -150);
     ctx.rotate(sgn > 0 ? thR : Math.PI - thR);
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(36, 0); fat(ctx, 11, me ? '#5a4aa8' : PAL.body);
-    ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(80, 0); fat(ctx, 5, '#f1dcb8');
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(24, 0); fat(ctx, 11, me ? '#5a4aa8' : PAL.body);
+    ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(50, 0); fat(ctx, 5, '#f1dcb8');
     ctx.restore();
   }
   // the drum: a barrel with two brass hoops, its head lighting up on each strike

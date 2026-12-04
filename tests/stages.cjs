@@ -72,7 +72,7 @@ async function runReal(browser, id) {
   const server = await serve(PORT);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const ids = process.argv.slice(2).length ? process.argv.slice(2)
-    : ['blobband', 'pogopals', 'dumpling', 'echocats', 'barber', 'night', 'remix'];
+    : ['blobband', 'pogopals', 'dumpling', 'echocats', 'shadow', 'barber', 'sky', 'night', 'remix'];
   let failed = 0;
   const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failed++; };
   // Run a few stages at a time: the synthetic-input harness relies on setTimeout, which
